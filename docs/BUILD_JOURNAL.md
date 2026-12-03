@@ -503,3 +503,23 @@ A panel toggle starts AltFun when you sign in to Windows (off by default). It us
 **Tested.** 15 new tests: rules (accepts, refuses, duplicates in any order or case, optional vs required), key capture mapping and a round trip into the rules, and the manager with a hand-driven keyboard: labels, an invalid shortcut is reported not thrown, replacing a shortcut makes the old keys stop working and the new ones start, pause switches talk off while the pause key still works. Negative control: removing the "typing key needs Alt" rule fails the refusal test. Doctor still passes (16 of 16) and the self-test renders the new card.
 
 **Not verified.** Clicking Change in the live panel and pressing real keys (the key-recording logic is tested, the click path is not); Alt+Space as a custom shortcut on keyboards where it is reserved by the layout.
+
+## Phase 13A - Windows UI Automation element map (issue #7, first step of "accurate button and text pointing")
+
+**Why.** Today the model looks at a screenshot and guesses where a button is. Windows already knows exactly: every button, menu item, link and text label of a window has a name and a rectangle, available through UI Automation (UIA). Asking Windows is exact where guessing is not. This change adds the part that asks; using it for pointing comes in the next pull requests (#8, #9).
+
+**What was built.**
+- `UiaService` keeps one PowerShell helper running (starting PowerShell costs about a second, once) and sends it one-line commands: `snapshot` (named controls of the foreground window, physical pixels) and `find` (where a phrase appears in the window's text, through the UIA TextPattern; this will give word-exact highlighting in Notepad, Word and browsers that expose their text). The script is embedded in the app and passed encoded on the command line, so nothing is written to disk.
+- It never throws and never blocks a question: a missing, slow or crashed helper means "no element map this time". Late answers are ignored (request ids), a crashed helper is restarted, and after repeated crashes it gives up.
+- Pure `uiaProtocol`: decodes results, drops repeats, slivers and window-sized containers, keeps interactive controls before plain text when there are too many, numbers elements in reading order so the model can say "element 7".
+- Doctor check "UI Automation": starts the real helper on whatever window is in front and reports timing and a count (never names).
+
+**Measured on this machine** (the Claude desktop app in front, a large window): helper ready in 0.7 to 1.4 s; first snapshot 0.2 s; next snapshots 0.04 s; 115 named controls; `find` about 0.1 s. Doctor: 114 controls, first request 2.3 s including start-up, next 0.17 s (17 of 17 checks pass). Fast enough to run while you are still speaking, so it should add no waiting.
+
+**Two bugs found by trying it for real (not by the unit tests):**
+1. *"SafeHandle cannot be null."* Asking for cached properties switched the element references off, so the window element could no longer search. Fix: keep a live reference to the window and cache only the results.
+2. *The result line was not valid JSON.* PowerShell does not escape every quote, and a middle dot in a name turned into garbage. Fix: names travel as base64 UTF-8 and the helper writes UTF-8, so no character can break a line. Tests use quotes, accents and bullets in names.
+
+**Privacy.** The helper reads names and rectangles only (a test checks the script never asks for the Value of a control, so what you type into fields stays unread, and has no file, clipboard, network or process commands). The names are as sensitive as a screenshot; they live in memory only. When the next pull request sends the list to the model, it goes exactly where the screenshot already goes.
+
+**Not verified.** Other apps than the one tried (browsers expose far fewer controls until accessibility is on), very large windows, and the `find` command's word accuracy: that is measured in #11.
