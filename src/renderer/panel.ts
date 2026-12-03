@@ -1,16 +1,17 @@
-import { Channels, type DiagnosticItem, type ModelChoice, type PanelStatus, type ProviderReadiness } from "../shared/ipc";
+import { Channels, type DiagnosticItem, type ModelChoice, type PanelMessage, type ProviderReadiness } from "../shared/ipc";
 
 const element = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
 const questionBox = element<HTMLTextAreaElement>("question");
 const alwaysShowCheckbox = element<HTMLInputElement>("alwaysShow");
+const launchAtLoginCheckbox = element<HTMLInputElement>("launchAtLogin");
 
 function providerCell(target: HTMLElement, provider: ProviderReadiness): void {
   target.textContent = provider.ready ? provider.label : `${provider.label} (no key)`;
   target.className = provider.ready ? "ok" : "bad";
 }
 
-function render(status: PanelStatus): void {
+function render(status: PanelMessage): void {
   const pill = element("pill");
   const pillState = status.paused ? "paused" : status.state;
   pill.textContent =
@@ -53,6 +54,9 @@ function render(status: PanelStatus): void {
   providerCell(element("tts"), status.providers.textToSpeech);
 
   alwaysShowCheckbox.checked = status.alwaysShowBuddy;
+  launchAtLoginCheckbox.checked = status.launchAtLogin.enabled;
+  launchAtLoginCheckbox.disabled = !status.launchAtLogin.supported;
+  element("launchAtLoginNote").hidden = status.launchAtLogin.supported;
   providerSelect.value = status.settings.chatProvider;
   modelField.hidden = status.settings.chatProvider !== "openrouter";
   if (status.settings.chatProvider === "openrouter") {
@@ -161,5 +165,9 @@ alwaysShowCheckbox.addEventListener("change", () =>
   window.altfun.send(Channels.panelSetAlwaysShowBuddy, alwaysShowCheckbox.checked),
 );
 
-window.altfun.on(Channels.panelStatus, (payload) => render(payload as PanelStatus));
-void window.altfun.invoke<PanelStatus>(Channels.panelGetStatus).then(render);
+launchAtLoginCheckbox.addEventListener("change", () =>
+  window.altfun.send(Channels.panelSetLaunchAtLogin, launchAtLoginCheckbox.checked),
+);
+
+window.altfun.on(Channels.panelStatus, (payload) => render(payload as PanelMessage));
+void window.altfun.invoke<PanelMessage>(Channels.panelGetStatus).then(render);

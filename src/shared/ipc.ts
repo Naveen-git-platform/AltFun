@@ -41,6 +41,7 @@ export const Channels = {
   panelSetAlwaysShowBuddy: "panel:set-always-show-buddy",
   panelQuit: "panel:quit",
   panelSetPaused: "panel:set-paused",
+  panelSetLaunchAtLogin: "panel:set-launch-at-login",
 
   // main -> answer pop-up, and pop-up -> main
   answerState: "answer:state",
@@ -147,6 +148,17 @@ export interface PanelStatus {
     speechToText: ProviderReadiness;
     textToSpeech: ProviderReadiness;
   };
+}
+
+/** "Start AltFun when I sign in to Windows": supported only in the installed app. */
+export interface LaunchAtLoginState {
+  supported: boolean;
+  enabled: boolean;
+}
+
+/** What the panel receives: the companion's status plus system facts that main adds. */
+export interface PanelMessage extends PanelStatus {
+  launchAtLogin: LaunchAtLoginState;
 }
 
 /** Surface exposed to renderers by the preload script. */

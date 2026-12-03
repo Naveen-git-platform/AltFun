@@ -23,6 +23,7 @@ import { refineByZoom } from "./pointing/zoomRefine";
 import { createVoiceProbe } from "./devtools/voiceTest";
 import { SelectionService } from "./ask/selectionService";
 import { chordNeedsSystemMenuBlock, createSystemMenuBlocker, type SystemMenuBlocker } from "./keys/blocker";
+import { LaunchAtLogin } from "./loginItem";
 import { DEFAULT_GESTURE_TIMINGS } from "./keys/gestures";
 import { KeyboardController, createWindowsKeyReader } from "./keys/keyboard";
 import { runAskTest } from "./devtools/askTest";
@@ -45,7 +46,7 @@ import {
   openRouterCatalogCheck,
   openRouterReachabilityCheck,
 } from "./doctor/networkChecks";
-import { Channels, type DiagnosticItem, type ModelChoice } from "../shared/ipc";
+import { Channels, type DiagnosticItem, type ModelChoice, type PanelMessage } from "../shared/ipc";
 
 // esbuild emits dist/main/index.js, so renderer assets sit one level up.
 const distRoot = path.join(__dirname, "..");
@@ -338,8 +339,11 @@ async function start(): Promise<void> {
   };
   refreshTrayMenu();
 
+  // Windows remembers the launch-at-login choice itself; only the installed app may register.
+  const launchAtLogin = new LaunchAtLogin(app, app.isPackaged);
+  const panelMessage = (): PanelMessage => ({ ...companion.getStatus(), launchAtLogin: launchAtLogin.state() });
   const pushStatusToPanel = () => {
-    if (!panel.webContents.isDestroyed()) panel.webContents.send(Channels.panelStatus, companion.getStatus());
+    if (!panel.webContents.isDestroyed()) panel.webContents.send(Channels.panelStatus, panelMessage());
   };
   companion.setStatusListener(pushStatusToPanel);
 
@@ -357,7 +361,7 @@ async function start(): Promise<void> {
       return handler();
     };
 
-  ipcMain.handle(Channels.panelGetStatus, invokeFromPanel(() => companion.getStatus()));
+  ipcMain.handle(Channels.panelGetStatus, invokeFromPanel(() => panelMessage()));
   ipcMain.on(
     Channels.panelAsk,
     fromPanel((text: unknown) => {
@@ -371,6 +375,14 @@ async function start(): Promise<void> {
   );
   ipcMain.on(Channels.panelQuit, fromPanel(() => app.quit()));
   ipcMain.on(Channels.panelSetPaused, fromPanel((value: unknown) => companion.setPaused(value === true)));
+  ipcMain.on(
+    Channels.panelSetLaunchAtLogin,
+    fromPanel((value: unknown) => {
+      if (typeof value !== "boolean") return; // input from a window is untrusted
+      launchAtLogin.setEnabled(value);
+      pushStatusToPanel();
+    }),
+  );
 
   // The answer pop-up: copy puts MAIN's copy of the text on the clipboard (the page never supplies it).
   const fromAnswerPopup =
