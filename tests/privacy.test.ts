@@ -64,7 +64,32 @@ describe("privacy: screenshot code cannot write files", () => {
       .sort();
     // devtools/askTest.ts saves PNGs of AltFun's OWN windows (a made-up test email), only behind --asktest.
     // devtools/realAppTest.ts writes sample files for the apps it opens and a numbers-only report; see the next test.
-    expect(usesFs).toEqual(["config.ts", "devtools/askTest.ts", "devtools/pointTest.ts", "devtools/realAppTest.ts", "devtools/voiceTest.ts", "index.ts"]);
+    // keys/keyFile.ts is the encrypted API-key file (issue #5): it only ever receives ciphertext from KeyStore.
+    expect(usesFs).toEqual(["config.ts", "devtools/askTest.ts", "devtools/pointTest.ts", "devtools/realAppTest.ts", "devtools/voiceTest.ts", "index.ts", "keys/keyFile.ts"]);
+  });
+
+  it("API keys: only keyFile.ts touches safeStorage or the keys.bin file, and it never writes anything but what KeyStore hands it", () => {
+    const withSafeStorage = sourceFilesIn(root)
+      .filter((file) => /safeStorage/.test(fs.readFileSync(file, "utf8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "")))
+      .map((file) => path.relative(root, file).replace(/\\/g, "/"));
+    expect(withSafeStorage).toEqual(["keys/keyFile.ts"]);
+    const withKeysFile = sourceFilesIn(root)
+      .filter((file) => /keys\.bin/.test(fs.readFileSync(file, "utf8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "")))
+      .map((file) => path.relative(root, file).replace(/\\/g, "/"));
+    expect(withKeysFile).toEqual(["keys/keyFile.ts"]);
+    const keyFile = fs.readFileSync(path.join(root, "keys", "keyFile.ts"), "utf8");
+    // The single write takes the text it is given; the file never builds its own content from a key.
+    const writes = [...keyFile.matchAll(/fs\.writeFileSync\(([^;]*)\);/g)].map((match) => match[1]);
+    expect(writes).toHaveLength(1);
+    expect(writes[0]).toMatch(/^filePath, text,/);
+  });
+
+  it("API keys: the panel is only ever told where a key comes from, never the key (no stored key is sent to a window)", () => {
+    const index = fs.readFileSync(path.join(root, "index.ts"), "utf8");
+    const sending = index.split("\n").filter((line) => /\.send\(|\.handle\(/.test(line) && /storedKeys|geminiApiKey|openRouterApiKey/.test(line));
+    expect(sending).toEqual([]);
+    const ipc = fs.readFileSync(path.join(root, "..", "shared", "ipc.ts"), "utf8");
+    expect(ipc).not.toMatch(/apiKey\s*:/i); // no field that could carry a key value back to a renderer
   });
 
   it("the real-app test writes only sample content and numbers, never anything from a screenshot", () => {

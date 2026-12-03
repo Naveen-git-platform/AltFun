@@ -31,6 +31,8 @@ npm start
 
 A blue pointer appears next to your cursor and a tray icon appears. Click the tray icon for the panel.
 
+**Adding a key without editing files:** open the panel and paste a key into the **Google AI Studio** (and, optionally, **OpenRouter**) box, then press Save. AltFun asks the provider whether it accepts the key (a wrong key is not saved), then stores it **encrypted by Windows for your account only** (`keys.bin` in AltFun's data folder, never plain text). A key set as an environment variable or in `.env` still wins over a saved one. If Windows cannot encrypt for your account, AltFun refuses to save and tells you to use `.env` instead.
+
 - **Talk (hold):** hold `Alt`, speak, release to send. Needs `GEMINI_API_KEY`. Holding briefly (under about a third of a second) or using Alt for anything else (Alt+Tab, menus) does nothing.
 - **Talk (hands-free):** double-tap `Alt` to start recording without holding anything; double-tap again to send.
 - **Circle something and ask:** hold `Alt+Space`, draw a circle (or any loop, underline or squiggle) around the thing you have a doubt about with your mouse, then release. A small pop-up appears next to it with the answer: an explanation, the fix for an error, or, if you circled an email or message, a **reply you can paste**. Say a question while you circle ("say no politely", "what does this error mean?") or say nothing. **Copy** puts the answer on the clipboard; **Close**, the X or **Esc** dismisses it. Press Esc while circling to cancel.
@@ -77,7 +79,7 @@ npm run voicetest   # LIVE spoken test through your microphone (about 4 minutes;
 
 ## Status - what is and isn't verified
 
-Verified on the dev machine (Windows 11, one 1536x864 @125% display): typecheck; 441 tests; `npm run doctor`
+Verified on the dev machine (Windows 11, one 1536x864 @125% display): typecheck; 460 tests; `npm run doctor`
 (offline: 16 passed, 0 warnings, 0 failed); `npm run selftest` (including the panel switching to OpenRouter and
 listing 8 free / 327 paid vision models from OpenRouter's live public catalog).
 

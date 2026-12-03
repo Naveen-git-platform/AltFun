@@ -474,3 +474,18 @@ That is 65% lower. About 350 ms of it is the hold wait, which is by design. The 
 ## Phase 12B - Launch at login (issue #6)
 
 A panel toggle starts AltFun when you sign in to Windows (off by default). It uses `app.setLoginItemSettings`, so Windows itself remembers the choice and the panel shows what the system really reports; nothing new is written to AltFun settings. **Only the installed app may register itself**: run from source (`npm start`) the program is the bare Electron runtime, and registering that would open an empty Electron window at every sign-in, so the toggle is disabled there with a note. Tested with a fake of the system API (apply, read back, unsupported when run from source with a check that nothing is registered, system errors do not crash). The real registry effect can only be verified on the installed build (issue #17).
+
+## Phase 12C - API keys typed into the panel, stored encrypted (issue #5)
+
+**Problem.** A new user had to create a `.env` file by hand.
+
+**Design.** The panel has a box per provider (Save, "Get a key" button, Remove). The renderer sends the key to the main process once and clears the box; main asks the provider whether it accepts the key (the cheapest authenticated request each offers: list one model, or describe the key; the key goes in a header, never in the URL), refuses to keep a key the provider rejects, and otherwise stores it with Electron safeStorage (Windows DPAPI: only this Windows user can decrypt). Providers are rebuilt so the key works immediately. Precedence: real environment variable, then a key saved here, then `.env` files.
+
+**This is a deliberate exception** to "keys are never written to disk", so it is fenced by tests rather than trust:
+- `KeyStore` is pure (cipher and file are injected). Tests: the file holds ciphertext only (the key is not in it, not even as base64); nothing is written when encryption is unavailable (no plain-text fallback); garbage or foreign files are ignored; removing the last key deletes the file.
+- Privacy tests: only `keys/keyFile.ts` may use `safeStorage` or the `keys.bin` name, its one write takes only the text it is handed, no stored key is passed to `send` or `handle` in `index.ts`, and no IPC type has an apiKey field. The panel is told only where a key comes from (saved, set outside the app, none), never the key.
+- Redaction now follows keys entered while the app runs (the redactor takes a function that is asked on every call).
+- Negative controls: making `KeyStore` write the key unencrypted fails 2 tests; sending the stored keys to the panel fails the privacy test.
+- The real Windows encryption was checked separately in Electron with a fake key: available, round trip correct, plaintext not found in the ciphertext.
+
+**Not verified.** Saving a real key through the panel (it would need your key typed into the window; the unit tests cover the logic with fakes) and Windows accounts where DPAPI is unavailable (the app then refuses to save and says why).

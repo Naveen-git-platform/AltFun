@@ -193,6 +193,13 @@ export class Companion {
     this.onStatusChanged();
   }
 
+  /** Replaces all three providers (after an API key was added or removed); in-flight requests finish on the old ones. */
+  setProviders(providers: Providers): void {
+    this.deps.providers = providers;
+    this.lastError = null;
+    this.onStatusChanged();
+  }
+
   /** Swaps the chat backend for the next question; a request already in flight finishes on the old one. */
   setChatProvider(chat: ChatProvider): void {
     this.deps.providers = { ...this.deps.providers, chat };

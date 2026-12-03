@@ -1,4 +1,12 @@
-import { Channels, type DiagnosticItem, type ModelChoice, type PanelMessage, type ProviderReadiness } from "../shared/ipc";
+import {
+  Channels,
+  type DiagnosticItem,
+  type KeySource,
+  type ModelChoice,
+  type PanelMessage,
+  type ProviderReadiness,
+  type SaveKeyResult,
+} from "../shared/ipc";
 
 const element = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -11,7 +19,61 @@ function providerCell(target: HTMLElement, provider: ProviderReadiness): void {
   target.className = provider.ready ? "ok" : "bad";
 }
 
+// ---- API keys ---------------------------------------------------------------
+const KEY_STATE_TEXT: Record<KeySource, string> = {
+  stored: "saved (encrypted)",
+  environment: "set outside the app",
+  none: "not set",
+};
+
+function renderKeys(keys: PanelMessage["keys"]): void {
+  for (const provider of ["gemini", "openrouter"] as const) {
+    const source = keys[provider];
+    const state = element(`${provider}KeyState`);
+    state.textContent = KEY_STATE_TEXT[source];
+    state.className = source === "none" ? "warn" : "ok";
+    element(`${provider}KeyRemove`).hidden = source !== "stored";
+    element<HTMLInputElement>(`${provider}KeyInput`).disabled = !keys.canStore;
+    element<HTMLButtonElement>(`${provider}KeySave`).disabled = !keys.canStore;
+  }
+  if (!keys.canStore) {
+    element("keyMessage").textContent = "Windows cannot encrypt keys for this account. Put keys in a .env file instead (see README).";
+  }
+}
+
+function showKeyMessage(text: string, good: boolean): void {
+  const message = element("keyMessage");
+  message.textContent = text;
+  message.className = good ? "ok" : "bad";
+}
+
+for (const provider of ["gemini", "openrouter"] as const) {
+  const input = element<HTMLInputElement>(`${provider}KeyInput`);
+  const save = element<HTMLButtonElement>(`${provider}KeySave`);
+  save.addEventListener("click", async () => {
+    const key = input.value.trim();
+    if (!key) return;
+    save.disabled = true;
+    showKeyMessage("Checking the key…", true);
+    try {
+      const result = await window.altfun.invoke<SaveKeyResult>(Channels.panelSaveKey, { provider, key });
+      if (result.saved) input.value = ""; // the page keeps nothing once main has it
+      showKeyMessage(result.message, result.saved);
+    } catch {
+      showKeyMessage("Could not save the key.", false);
+    } finally {
+      save.disabled = false;
+    }
+  });
+  element(`${provider}KeyGet`).addEventListener("click", () => window.altfun.send(Channels.panelOpenKeyPage, provider));
+  element(`${provider}KeyRemove`).addEventListener("click", () => {
+    window.altfun.send(Channels.panelRemoveKey, provider);
+    showKeyMessage("Saved key removed.", true);
+  });
+}
+
 function render(status: PanelMessage): void {
+  renderKeys(status.keys);
   const pill = element("pill");
   const pillState = status.paused ? "paused" : status.state;
   pill.textContent =

@@ -6,6 +6,7 @@ import {
   Menu,
   nativeImage,
   screen,
+  shell,
   session,
   Tray,
   type IpcMainEvent,
@@ -24,6 +25,9 @@ import { createVoiceProbe } from "./devtools/voiceTest";
 import { SelectionService } from "./ask/selectionService";
 import { chordNeedsSystemMenuBlock, createSystemMenuBlocker, type SystemMenuBlocker } from "./keys/blocker";
 import { LaunchAtLogin } from "./loginItem";
+import { electronCipher, electronKeyFile } from "./keys/keyFile";
+import { describeKeyStatus, isPlausibleApiKey, KeyStore, type StoredKeyName } from "./keys/keyStore";
+import { verifyApiKey, type KeyProvider } from "./keys/keyTest";
 import { DEFAULT_GESTURE_TIMINGS } from "./keys/gestures";
 import { KeyboardController, createWindowsKeyReader } from "./keys/keyboard";
 import { runAskTest } from "./devtools/askTest";
@@ -46,7 +50,7 @@ import {
   openRouterCatalogCheck,
   openRouterReachabilityCheck,
 } from "./doctor/networkChecks";
-import { Channels, type DiagnosticItem, type ModelChoice, type PanelMessage } from "../shared/ipc";
+import { Channels, type DiagnosticItem, type ModelChoice, type PanelMessage, type SaveKeyResult } from "../shared/ipc";
 
 // esbuild emits dist/main/index.js, so renderer assets sit one level up.
 const distRoot = path.join(__dirname, "..");
@@ -167,7 +171,10 @@ async function startDoctor(): Promise<void> {
 }
 
 async function start(): Promise<void> {
-  const config = loadConfig();
+  // Keys typed into the panel are kept encrypted (Windows DPAPI); keys from the environment still win.
+  const keyStore = new KeyStore(electronCipher(), electronKeyFile());
+  let storedKeys = keyStore.load();
+  const config = loadConfig(storedKeys);
 
   if (isSelfTest || isVoiceTest) {
     // Surface renderer errors (including CSP violations) in the terminal.
@@ -220,7 +227,7 @@ async function start(): Promise<void> {
       }
       refreshTrayMenu();
     },
-    redact: createRedactor([config.geminiApiKey, config.openRouterApiKey]),
+    redact: createRedactor(() => [config.geminiApiKey, config.openRouterApiKey]),
   });
 
   const engine = new EngineBridge(preloadScriptPath, rendererFile("engine.html"), {
@@ -341,7 +348,12 @@ async function start(): Promise<void> {
 
   // Windows remembers the launch-at-login choice itself; only the installed app may register.
   const launchAtLogin = new LaunchAtLogin(app, app.isPackaged);
-  const panelMessage = (): PanelMessage => ({ ...companion.getStatus(), launchAtLogin: launchAtLogin.state() });
+  const panelMessage = (): PanelMessage => ({
+    ...companion.getStatus(),
+    launchAtLogin: launchAtLogin.state(),
+    // Where each key comes from, never the key itself.
+    keys: describeKeyStatus(storedKeys, { gemini: config.geminiApiKey, openrouter: config.openRouterApiKey }, keyStore.canStore),
+  });
   const pushStatusToPanel = () => {
     if (!panel.webContents.isDestroyed()) panel.webContents.send(Channels.panelStatus, panelMessage());
   };
@@ -375,6 +387,57 @@ async function start(): Promise<void> {
   );
   ipcMain.on(Channels.panelQuit, fromPanel(() => app.quit()));
   ipcMain.on(Channels.panelSetPaused, fromPanel((value: unknown) => companion.setPaused(value === true)));
+  // ---- API keys typed into the panel ------------------------------------------
+  const KEY_PROVIDERS: Record<KeyProvider, { name: StoredKeyName; page: string }> = {
+    gemini: { name: "GEMINI_API_KEY", page: "https://aistudio.google.com/apikey" },
+    openrouter: { name: "OPENROUTER_API_KEY", page: "https://openrouter.ai/keys" },
+  };
+  const isKeyProvider = (value: unknown): value is KeyProvider => value === "gemini" || value === "openrouter";
+  /** Re-reads the effective keys (environment still wins) and rebuilds the providers so the change is live. */
+  const applyKeys = () => {
+    const fresh = loadConfig(storedKeys);
+    config.geminiApiKey = fresh.geminiApiKey;
+    config.openRouterApiKey = fresh.openRouterApiKey;
+    companion.setProviders(createProviders(config));
+    pushStatusToPanel();
+  };
+  ipcMain.handle(Channels.panelSaveKey, async (event, payload: unknown): Promise<SaveKeyResult> => {
+    if (event.sender !== panel.webContents) throw new Error("Not allowed from this window.");
+    const request = payload as { provider?: unknown; key?: unknown } | null;
+    const provider = request?.provider;
+    const key = typeof request?.key === "string" ? request.key.trim() : request?.key;
+    if (!isKeyProvider(provider) || !isPlausibleApiKey(key)) {
+      return { saved: false, accepted: false, message: "That does not look like an API key. Paste the whole key, with no spaces." };
+    }
+    if (!keyStore.canStore) {
+      return { saved: false, accepted: false, message: "Windows cannot encrypt keys for this account, so AltFun will not save it. Put the key in a .env file instead (see README)." };
+    }
+    const outcome = await verifyApiKey(provider, key);
+    if (outcome.rejected) return { saved: false, accepted: false, message: outcome.message };
+    if (!keyStore.set(KEY_PROVIDERS[provider].name, key)) {
+      return { saved: false, accepted: false, message: "The key could not be saved." };
+    }
+    storedKeys = keyStore.load();
+    applyKeys();
+    return { saved: true, accepted: outcome.accepted, message: outcome.message };
+  });
+  ipcMain.on(
+    Channels.panelRemoveKey,
+    fromPanel((provider: unknown) => {
+      if (!isKeyProvider(provider)) return;
+      keyStore.remove(KEY_PROVIDERS[provider].name);
+      storedKeys = keyStore.load();
+      applyKeys();
+    }),
+  );
+  ipcMain.on(
+    Channels.panelOpenKeyPage,
+    fromPanel((provider: unknown) => {
+      // The address comes from this table, never from the window.
+      if (isKeyProvider(provider)) void shell.openExternal(KEY_PROVIDERS[provider].page);
+    }),
+  );
+
   ipcMain.on(
     Channels.panelSetLaunchAtLogin,
     fromPanel((value: unknown) => {
@@ -436,7 +499,7 @@ async function start(): Promise<void> {
       openRouterKeyCheck(config),
       openRouterModelCheck(config),
     ];
-    const reports = await runChecks(checks, { redact: createRedactor([config.geminiApiKey, config.openRouterApiKey]) });
+    const reports = await runChecks(checks, { redact: createRedactor(() => [config.geminiApiKey, config.openRouterApiKey]) });
     return reports.map(({ id, title, status, detail, fix }) => ({ id, title, status, detail, fix }));
   });
   ipcMain.on(Channels.overlayPointFinished, (_event, sequence: unknown) => {
