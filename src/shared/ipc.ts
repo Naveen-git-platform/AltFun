@@ -22,6 +22,8 @@ export const Channels = {
   engineStartListening: "engine:start-listening",
   engineStopListening: "engine:stop-listening",
   engineCancelListening: "engine:cancel-listening",
+  engineArm: "engine:arm",
+  engineDisarm: "engine:disarm",
   engineSpeak: "engine:speak",
   engineStopSpeaking: "engine:stop-speaking",
   // engine -> main

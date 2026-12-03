@@ -240,11 +240,11 @@ export function microphoneCheck(window: BrowserWindow): Check {
 }
 
 /**
- * Runs the REAL recording worklet against the real microphone. It waits for the first audio, reports
- * how long that took (a slow start loses the first words of every question; see the build journal,
- * Phase 11c), then counts frames for one second: that measures the delivery RATE, which is what
- * "is the microphone working" means. Counting from the moment of connecting would blame a healthy
- * microphone for a slow start.
+ * Runs the REAL recording worklet against the real microphone. The audio graph is built first, the way
+ * the app keeps it warm between questions (issue #3); then the clock starts, the microphone is requested,
+ * and the check waits for the first audio and reports how long that took (a slow start loses the first
+ * words of every question). It then counts frames for one second: that measures the delivery RATE, which
+ * is what "is the microphone working" means.
  */
 export function recordingPipelineCheck(window: BrowserWindow): Check {
   return {
@@ -258,12 +258,12 @@ export function recordingPipelineCheck(window: BrowserWindow): Check {
         `(async () => {
           let stream, context;
           try {
-            const startedAt = performance.now();
-            stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } });
             context = new AudioContext({ sampleRate: ${RECORDING_SAMPLE_RATE} });
             const url = URL.createObjectURL(new Blob([${JSON.stringify(PCM_WORKLET_SOURCE)}], { type: 'text/javascript' }));
             await context.audioWorklet.addModule(url);
             URL.revokeObjectURL(url);
+            const startedAt = performance.now();
+            stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } });
             const node = new AudioWorkletNode(context, 'pcm-framer');
             let frames = 0, samplesPerFrame = 0, peakRms = 0, firstAt = null;
             node.port.onmessage = (event) => {
@@ -309,7 +309,7 @@ export function recordingPipelineCheck(window: BrowserWindow): Check {
           fix: "The mic is delivering pure silence: it may be muted in Windows privacy settings or the wrong default device is selected.",
         };
       }
-      if ((result.firstAudioMs ?? 0) > 1500) {
+      if ((result.firstAudioMs ?? 0) > 1000) {
         return {
           status: "warn",
           detail: `works (${result.frames} frames of ${result.samplesPerFrame} samples), but the first audio took ${result.firstAudioMs} ms to arrive`,

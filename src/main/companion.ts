@@ -30,6 +30,10 @@ export interface OverlayPort {
 
 /** What Companion needs from the hidden audio window. `EngineBridge` implements it. */
 export interface EnginePort {
+  /** Open the microphone early (key held alone for a moment); a later startListening takes it over. */
+  arm(): void;
+  /** Release an armed microphone that no recording took over. */
+  disarm(): void;
   startListening(sessionId: number): void;
   stopListening(): void;
   cancelListening(): void;
@@ -219,6 +223,22 @@ export class Companion {
     if (this.state === "listening" && this.listeningMode === "ask") return; // the ask hotkey owns this recording
     if (this.state === "listening") this.finishListening();
     else this.beginListening("hands-free");
+  }
+
+  /**
+   * The talk key has been held alone for a moment, so a hold is likely: open the microphone ahead of time.
+   * Nothing is recorded or sent from this; if the press turns out to be a tap or a shortcut, disarm releases it.
+   */
+  armMicrophone(): void {
+    if (this.deps.settings.paused) return;
+    if (this.state === "listening") return;
+    if (!this.deps.providers.transcription.isConfigured()) return;
+    this.engine?.arm();
+  }
+
+  /** The press that armed the microphone did not become a recording: release it. */
+  disarmMicrophone(): void {
+    this.engine?.disarm();
   }
 
   /** Hold gesture began: start recording (and talk over anything the buddy was saying). */

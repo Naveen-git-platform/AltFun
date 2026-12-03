@@ -235,7 +235,11 @@ export async function runVoiceTest(context: VoiceTestContext): Promise<boolean> 
     if (context.autoOnly) {
       await show("AltFun voice test (automatic part)", "No need to speak.", "measuring how long the microphone takes to start");
       const startDelays: number[] = [];
-      for (let round = 1; round <= 5; round++) {
+      // Real use has pauses between questions, and the audio system goes cold when idle (issue #3), so the
+      // rounds are separated by short and by long idle gaps. Seconds of idle BEFORE each round:
+      const idleBeforeSeconds = [5, 8, 20, 8, 20, 3, 12];
+      for (let round = 1; round <= idleBeforeSeconds.length; round++) {
+        await sleep(idleBeforeSeconds[round - 1] * 1000);
         probe.reset();
         probe.mark("press");
         keyDown();
@@ -245,8 +249,9 @@ export async function runVoiceTest(context: VoiceTestContext): Promise<boolean> 
         const firstFrame = probe.levels.find((reading) => press !== null && reading.at >= press)?.at ?? null;
         if (press !== null && firstFrame !== null) startDelays.push(Math.round(firstFrame - press));
         await waitIdle(20_000);
-        console.log(`VOICETEST auto ${round}/5: audio began ${press !== null && firstFrame !== null ? Math.round(firstFrame - press) : "never"}ms after press`);
-        await sleep(600);
+        console.log(
+          `VOICETEST auto ${round}/${idleBeforeSeconds.length} (idle ${idleBeforeSeconds[round - 1]} s before): audio began ${press !== null && firstFrame !== null ? Math.round(firstFrame - press) : "never"}ms after press`,
+        );
       }
       console.log(`VOICETEST auto: press -> first audio, ms: ${JSON.stringify(startDelays)}, median ${median(startDelays)}`);
       return true;

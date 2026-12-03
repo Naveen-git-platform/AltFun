@@ -156,6 +156,8 @@ export function makeHarness(
     isPointing: false,
   };
   const engine: EnginePort = {
+    arm: () => engineLog.push("arm"),
+    disarm: () => engineLog.push("disarm"),
     startListening: (id) => {
       sessionId = id;
       engineLog.push("start");

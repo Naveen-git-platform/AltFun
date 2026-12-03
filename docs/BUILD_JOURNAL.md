@@ -258,7 +258,7 @@ Nothing is pushed, no branches or PRs were created, and no git history exists. "
 | N | Phase 11, real-app dry run | Real apps would have sent personal content (Notepad's open tabs, Settings' account name, the Windows user name in path bars) | a local-only dry run that prints every control name | different default apps, sample files under C:\Users\Public, Explorer opt-in |
 | O | Phase 11 | `--offset 60` (space instead of =) was silently ignored, so a "short control run" became a full run that burned API quota | the run taking far too long | killed it; documented the `--flag=value` form |
 | P | Phase 11, voice test | Hands-free was ended with a single tap, but it is a double-tap toggle by design; the test reported a failure that was the test's | reading the gesture code against the log | test uses a double-tap |
-| Q | Phase 11, voice test | **OPEN:** push-to-talk records nothing for the first 1.1-2.6 s after the key press (median about 1.5 s); words spoken then are lost | the spoken test, then a no-speech timing run | not fixed: options listed in Phase 11c |
+| Q | Phase 11, voice test | push-to-talk recorded nothing for the first 1.1-2.6 s after the key press (median about 1.5 s); words spoken then were lost | the spoken test, then a no-speech timing run | **fixed in Phase 12A (issue #3):** the audio system went cold between questions; keep the audio context alive and open the microphone while the hold is still being confirmed. Median now 0.62 s |
 | R | Phase 11c, doctor | The doctor's recording check counted frames over a fixed window from connection, so a slow microphone start made a working microphone look broken (flaky 'FAIL') | intermittent failures, then reading the check against the voice-test timings | wait for first audio, report the delay (warn above 1.5 s), count the rate over the next second |
 | I | during the fixes | Backslashes in a regex vanished when generated from a JS template string, silently breaking tag stripping | the new tests failed | rewrote the regex by hand |
 
@@ -436,3 +436,37 @@ No second monitor was available, so the logic was made testable instead. The dec
 **Honest limits.** One speaker, one room, one laptop microphone, six short phrases (n is tiny); a quiet-room test only; the very first phrase of round 2 failed for a reason I did not establish; the chat stage was stubbed here (it was measured live in earlier phases).
 
 **New bugs and lessons (bug log continues in the appendix):** M display pairing (above), N privacy surprises found by the dry run, R the doctor's recording check blaming a healthy microphone for a slow start, O a flag typed as `--offset 60` instead of `--offset=60` was ignored and ran a full, quota-burning test, P the hands-free test ended with a single tap, Q the microphone start delay (open).
+
+## Phase 12A - Microphone start-up (issue #3, the first change made through an issue, branch and pull request)
+
+**Problem.** After the talk key went down, the first audio arrived a median of 1.5 s later. Words said straight away were lost (open issue Q).
+
+**Finding the real cause (a scratch timing experiment, numbers only).** I did not guess. I timed the pieces in a bare Electron window:
+
+| What was timed | Result |
+| --- | --- |
+| first-ever microphone request in a process | 0.4 to 1.2 s |
+| later microphone requests, audio context kept alive, idle gaps of 3 to 45 s | about 0.19 s every time |
+| today's behaviour (audio context created and closed per question), idle 1 s / 3 s / 8 s / 20 s | 0.24 s / 0.40 s / 0.82 s / 2.64 s |
+| echo cancellation and noise suppression on or off | no difference |
+
+So the cost was not the microphone itself: the audio system **goes cold when nothing is playing or recording**, and the longer the pause between questions, the slower the next start. That explains the wide 1.1 to 2.6 s range I had seen.
+
+**Fix, in two steps (each measured):**
+1. Build the audio context and recording worklet once at start-up and keep them alive with no microphone attached (the microphone is only requested for a question). Median press to first audio: 1.5 s to 0.80 s.
+2. Open the microphone while the hold is still being confirmed: after the key has been held alone for 150 ms the gesture detector emits `arm`, the engine opens the microphone and keeps frames in a small in-memory pre-roll (at most 1.2 s, zeroed when dropped); when the hold is confirmed at 350 ms the recording takes over those frames, so nothing said is lost. A quick tap (under 150 ms) never touches the microphone; a slower tap, a shortcut such as Alt+Tab, or a reset releases it (`disarm`), and the engine also releases an armed microphone by itself after 3 s. One extra short microphone request is made at start-up to pay the one-time cold cost; nothing is connected to it.
+
+**Measured with the same schedule before and after** (`npm run voicetest -- --auto=1`, 7 presses with idle pauses of 5, 8, 20, 8, 20, 3 and 12 s; Alt pressed by the program, no speech needed):
+
+| | median | range |
+| --- | --- | --- |
+| before (origin/main) | 1755 ms | 1305 to 2198 ms |
+| after | 618 ms | 568 to 777 ms |
+
+That is 65% lower. About 350 ms of it is the hold wait, which is by design. The goal I set (under 0.6 s median) was missed by 18 ms and I am reporting it as missed. The doctor's own check now builds the audio graph first (as the app does) and warns only above 1 s.
+
+**Privacy impact (stated, not hidden).** The microphone now opens briefly (a) once at start-up with nothing connected to it, and (b) after 150 ms of a clean talk-key hold, before the hold is confirmed. In case (b) audio is held only in memory and discarded unless the hold is confirmed. The Windows microphone indicator can therefore flash at start-up and on a slow tap. Tests cover the gesture rules and the buffer (nothing is kept beyond 12 frames; cleared frames are zeroed).
+
+**Honest limits.** The spoken-phrase accuracy test was not re-run (it needs a person speaking, and nobody was present when I started it once by mistake: all six phrases came back empty, which is what no speech should give, and I restored the earlier results file). One laptop microphone, one machine, n = 7.
+
+**Lesson (bug log row Q fixed):** measure the pieces separately before choosing a fix. My plan assumed the microphone was slow to open; the experiment showed the audio system going cold between questions.
