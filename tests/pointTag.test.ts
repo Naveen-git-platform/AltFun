@@ -4,7 +4,7 @@ import { parsePointTag } from "../src/shared/pointTag";
 describe("parsePointTag", () => {
   it("returns the text untouched when there is no tag", () => {
     const result = parsePointTag("just an answer.");
-    expect(result).toEqual({ spokenText: "just an answer.", coordinate: null, box: null, label: null, screenNumber: null });
+    expect(result).toEqual({ spokenText: "just an answer.", coordinate: null, box: null, elementId: null, phrase: null, label: null, screenNumber: null });
   });
 
   it("parses [POINT:none] and strips it", () => {

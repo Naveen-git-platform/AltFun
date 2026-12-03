@@ -523,3 +523,24 @@ A panel toggle starts AltFun when you sign in to Windows (off by default). It us
 **Privacy.** The helper reads names and rectangles only (a test checks the script never asks for the Value of a control, so what you type into fields stays unread, and has no file, clipboard, network or process commands). The names are as sensitive as a screenshot; they live in memory only. When the next pull request sends the list to the model, it goes exactly where the screenshot already goes.
 
 **Not verified.** Other apps than the one tried (browsers expose far fewer controls until accessibility is on), very large windows, and the `find` command's word accuracy: that is measured in #11.
+
+## Phase 13B - Pointing from Windows' own answer: [TARGET] and [HIGHLIGHT] (issue #8)
+
+**What changed.** When you ask a question, AltFun now also asks Windows UI Automation about the window in front and puts a numbered list of its controls and text in front of the question ("2. Button: Save"). The model may answer with a new tag:
+- `[TARGET:2:save]`: control number 2. The arrow goes to the exact centre of that control as Windows reports it. No guessing, no zoom pass.
+- `[HIGHLIGHT:"exact words":label]`: text to find in the window (through the UIA text search of #7).
+- `[BOX...]` is unchanged and still used for anything Windows cannot list (pictures, drawings, many web pages, other windows).
+
+**Priority** when pointing: Windows' exact answer, then the zoom-refined box, then the coarse box. A control number the model invented points nowhere (it can never land on the wrong control), and words Windows cannot find point nowhere.
+
+**No waiting added.** The list is requested at key release, at the same moment as the screenshot, while the clip is still being transcribed (about 3 s); UI Automation answers in 0.05 to 0.3 s. If Windows is slow or fails, the question is sent without a list and everything works as before. The list is for that turn only: it is not stored in the chat history (the screen will have changed).
+
+**Conversion.** UI Automation speaks physical pixels over the whole desktop; the arrow is drawn in each display's own DIPs. `physicalRectToDisplayLocal` converts the rectangle's corners through Windows (so mixed scaling is handled by Windows) and picks the display holding the centre. Tested with one display at 125%, a second display to the right at 100%, a monitor to the left with a negative origin, and a rectangle straddling two displays.
+
+**A privacy leak found and fixed on the way.** If a recording was silent or came back empty, the full-resolution screen pixels taken at key release were never zeroed (the zeroing only happened when a question was answered). Now they are zeroed in those two paths; a test fails without the fix (checked by removing it).
+
+**Privacy of the list.** Control names go to the model together with the screenshot, exactly where the screenshot already goes, and are never stored.
+
+**Tested.** 21 new tests (516 total): both tags and malformed forms; the list block (size limit, quotes made safe); the companion with a fake Windows side (list sent, not stored; exact landing point; invented number; words found and not found; Windows failing; no UIA at all; spoken flow asks at release and reuses the answer); display conversion.
+
+**Not verified.** How much more accurate this is on real apps: that measurement against Windows' own ground truth is issue #11. The model's habit of choosing [TARGET] over [BOX] when it should is also only measured there.

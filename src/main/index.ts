@@ -25,6 +25,7 @@ import { createVoiceProbe } from "./devtools/voiceTest";
 import { SelectionService } from "./ask/selectionService";
 import { chordNeedsSystemMenuBlock, createSystemMenuBlocker, type SystemMenuBlocker } from "./keys/blocker";
 import { LaunchAtLogin } from "./loginItem";
+import { physicalRectToDisplayLocal } from "./pointing/uiaCoordinates";
 import { launchPowerShellHelper, UiaService } from "./pointing/uiaService";
 import { electronCipher, electronKeyFile } from "./keys/keyFile";
 import { describeKeyStatus, isPlausibleApiKey, KeyStore, type StoredKeyName } from "./keys/keyStore";
@@ -222,6 +223,12 @@ async function start(): Promise<void> {
     // Full-resolution pixels are kept in memory only so the arrow can be placed from a close-up;
     // the Companion zeroes them as soon as the reply is done.
     captureScreens: () => captureAllScreens({ retainPixels: true }),
+    uiaMap: {
+      snapshot: () => uia.snapshot(1500),
+      findText: (phrase) => uia.findText(phrase),
+      // UI Automation reports physical pixels; the overlay works in display-local DIPs.
+      toDisplayLocal: (rect) => physicalRectToDisplayLocal(screen, rect),
+    },
     refinePoint: (input) => refineByZoom({ ...input, encodeJpeg: selectionDependencies.encodeJpeg }),
     selection,
     answerPopup,
