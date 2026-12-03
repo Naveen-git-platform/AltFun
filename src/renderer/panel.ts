@@ -12,6 +12,9 @@ import {
   type SetHotkeyResult,
 } from "../shared/ipc";
 
+// Main adds ?glass=1 only when the window really has the acrylic material.
+if (new URLSearchParams(location.search).get("glass") === "1") document.documentElement.dataset.glass = "1";
+
 const element = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
 const questionBox = element<HTMLTextAreaElement>("question");

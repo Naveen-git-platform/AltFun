@@ -1,4 +1,5 @@
 import { BrowserWindow, screen } from "electron";
+import { glassWindowOptions, supportsAcrylic } from "../glass";
 import type { Rectangle } from "../../shared/geometry";
 import { Channels, type AnswerPopupState } from "../../shared/ipc";
 import type { AnswerPopupPort } from "./answerPort";
@@ -67,6 +68,7 @@ export class AnswerPopup implements AnswerPopupPort {
 
   private ensureWindow(): BrowserWindow {
     if (this.window && !this.window.isDestroyed()) return this.window;
+    const glass = supportsAcrylic(process.getSystemVersion());
     const window = new BrowserWindow({
       width: POPUP_WIDTH,
       height: POPUP_HEIGHT,
@@ -78,7 +80,7 @@ export class AnswerPopup implements AnswerPopupPort {
       skipTaskbar: true,
       alwaysOnTop: true,
       fullscreenable: false,
-      backgroundColor: "#16181d",
+      ...glassWindowOptions(glass),
       webPreferences: { preload: this.preloadScriptPath, contextIsolation: true, sandbox: true },
     });
     window.setAlwaysOnTop(true, "screen-saver");
@@ -94,7 +96,7 @@ export class AnswerPopup implements AnswerPopupPort {
       this.window = null;
       this.pageReady = null;
     });
-    this.pageReady = window.loadFile(this.answerHtmlPath).then(() => {});
+    this.pageReady = window.loadFile(this.answerHtmlPath, glass ? { query: { glass: "1" } } : undefined).then(() => {});
     this.window = window;
     return window;
   }

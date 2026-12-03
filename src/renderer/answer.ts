@@ -1,5 +1,8 @@
 import { Channels, type AnswerPopupState } from "../shared/ipc";
 
+// Main adds ?glass=1 only when the window really has the acrylic material.
+if (new URLSearchParams(location.search).get("glass") === "1") document.documentElement.dataset.glass = "1";
+
 const answerElement = document.getElementById("answer")!;
 const questionElement = document.getElementById("question")!;
 const copyButton = document.getElementById("copy") as HTMLButtonElement;
@@ -8,6 +11,7 @@ let copiedTimer: number | undefined;
 
 function render(state: AnswerPopupState): void {
   questionElement.textContent = state.question ? `Asked: ${state.question}` : "";
+  document.body.dataset.phase = state.phase;
   answerElement.className = state.phase === "thinking" ? "thinking" : state.phase === "error" ? "error" : "";
 
   if (state.phase === "thinking") {

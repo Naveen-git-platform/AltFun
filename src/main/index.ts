@@ -634,6 +634,32 @@ async function runSelfTest(overlays: OverlayManager, panel: PanelWindow, compani
       fs.writeFileSync(highlightPath, highlightSnapshot);
       console.log(`SELFTEST highlight snapshot: ${highlightPath}`);
     }
+    // The Siri-style edge light (issue #13): look at it, and measure what it costs in CPU/GPU on THIS machine.
+    overlays.clearHighlight();
+    const sampleCpu = async (label: string, milliseconds: number) => {
+      app.getAppMetrics(); // resets the counters
+      await new Promise((resolve) => setTimeout(resolve, milliseconds));
+      const byType: Record<string, number> = {};
+      for (const metric of app.getAppMetrics()) byType[metric.type] = (byType[metric.type] ?? 0) + metric.cpu.percentCPUUsage;
+      const total = Object.values(byType).reduce((sum, value) => sum + value, 0);
+      console.log(`SELFTEST cpu ${label}: total ${total.toFixed(1)}% of one core; ${JSON.stringify(Object.fromEntries(Object.entries(byType).map(([type, value]) => [type, Number(value.toFixed(1))])))}`);
+    };
+    overlays.setVoiceState("idle");
+    await sampleCpu("edge light off", 3000);
+    overlays.setVoiceState("listening");
+    overlays.setAudioLevel(0.6);
+    await new Promise((resolve) => setTimeout(resolve, 900));
+    const auraSnapshot = await overlays.snapshotOverlay(primary.display.id);
+    if (auraSnapshot) {
+      const auraPath = path.join(distRoot, "selftest-aura.png");
+      fs.writeFileSync(auraPath, auraSnapshot);
+      console.log(`SELFTEST aura snapshot: ${auraPath}`);
+    }
+    await sampleCpu("edge light listening", 4000);
+    overlays.setVoiceState("processing");
+    await sampleCpu("edge light thinking", 3000);
+    overlays.setVoiceState("idle");
+    overlays.setAudioLevel(0);
     await selfTestPanel(panel, companion);
     await new Promise((resolve) => setTimeout(resolve, 300));
     app.exit(0);
