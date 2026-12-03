@@ -42,6 +42,9 @@ export const Channels = {
   panelQuit: "panel:quit",
   panelSetPaused: "panel:set-paused",
   panelSetLaunchAtLogin: "panel:set-launch-at-login",
+  panelSaveKey: "panel:save-key",
+  panelRemoveKey: "panel:remove-key",
+  panelOpenKeyPage: "panel:open-key-page",
 
   // main -> answer pop-up, and pop-up -> main
   answerState: "answer:state",
@@ -156,9 +159,28 @@ export interface LaunchAtLoginState {
   enabled: boolean;
 }
 
+/** Where an API key comes from. The panel is told this, never the key itself. */
+export type KeySource = "stored" | "environment" | "none";
+
+export interface KeyStatus {
+  /** Windows can encrypt keys for this user, so a key typed in the panel can be saved. */
+  canStore: boolean;
+  gemini: KeySource;
+  openrouter: KeySource;
+}
+
+/** Result of "save and check this key". The message never contains the key. */
+export interface SaveKeyResult {
+  /** The key is now in use (saved, or already set another way). */
+  saved: boolean;
+  accepted: boolean;
+  message: string;
+}
+
 /** What the panel receives: the companion's status plus system facts that main adds. */
 export interface PanelMessage extends PanelStatus {
   launchAtLogin: LaunchAtLoginState;
+  keys: KeyStatus;
 }
 
 /** Surface exposed to renderers by the preload script. */

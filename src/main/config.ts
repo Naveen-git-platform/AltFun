@@ -2,6 +2,7 @@ import { app } from "electron";
 import fs from "node:fs";
 import path from "node:path";
 import { parseDotenv } from "./dotenv";
+import type { StoredKeys } from "./keys/keyStore";
 import { resolveProviderConfig } from "./providerConfig";
 import type { ProviderConfig } from "./providers/types";
 
@@ -75,13 +76,17 @@ export function persistSettings(settings: PersistedSettings): void {
   }
 }
 
-/** Precedence for environment values: real env > %APPDATA%/altfun/.env > ./.env (project root). */
-export function loadConfig(): AppConfig {
+/**
+ * Precedence for environment values: real env > keys saved in the panel (encrypted) > %APPDATA%/altfun/.env >
+ * ./.env (project root). `storedKeys` are the decrypted keys from the key store.
+ */
+export function loadConfig(storedKeys: StoredKeys = {}): AppConfig {
   const projectEnvironment = readDotenvIfPresent(path.join(app.getAppPath(), ".env"));
   const userEnvironment = readDotenvIfPresent(path.join(app.getPath("userData"), ".env"));
   const environment: Record<string, string | undefined> = {
     ...projectEnvironment,
     ...userEnvironment,
+    ...storedKeys,
     ...process.env,
   };
 

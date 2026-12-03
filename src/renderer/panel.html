@@ -43,6 +43,14 @@
       #diag small { display: block; color: var(--muted); }
       body { overflow-y: auto; }
       label.toggle { display: flex; align-items: center; justify-content: space-between; cursor: pointer; }
+      input.key { width: 100%; background: #11131a; color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 7px 8px; font: inherit; user-select: text; }
+      input.key:focus { outline: 1px solid var(--blue); }
+      .keyrow { margin-bottom: 10px; } .keyrow:last-of-type { margin-bottom: 4px; }
+      .keyrow .top { display: flex; justify-content: space-between; margin-bottom: 3px; color: var(--muted); font-size: 11px; }
+      .keyrow .line { display: flex; gap: 6px; }
+      .keyrow .line button { flex: none; width: 78px; }
+      button.link { flex: none; background: none; color: #60a5fa; padding: 4px 0; font-weight: 600; font-size: 11px; margin-right: 12px; }
+      #keyMessage { margin-top: 6px; font-size: 12px; min-height: 16px; user-select: text; }
     </style>
   </head>
   <body>
@@ -68,6 +76,21 @@
       <div class="row"><button id="ask">Ask</button></div>
       <div id="reply" class="muted" style="margin-top: 8px"></div>
       <div id="error"></div>
+    </div>
+
+    <div class="card" id="keysCard">
+      <div class="keyrow">
+        <div class="top"><span>Google AI Studio key (voice and chat)</span><span id="geminiKeyState"></span></div>
+        <div class="line"><input class="key" id="geminiKeyInput" type="password" autocomplete="off" spellcheck="false" placeholder="Paste your key" /><button class="secondary" id="geminiKeySave">Save</button></div>
+        <div><button class="link" id="geminiKeyGet">Get a free key</button><button class="link" id="geminiKeyRemove" hidden>Remove saved key</button></div>
+      </div>
+      <div class="keyrow">
+        <div class="top"><span>OpenRouter key (optional, chat only)</span><span id="openrouterKeyState"></span></div>
+        <div class="line"><input class="key" id="openrouterKeyInput" type="password" autocomplete="off" spellcheck="false" placeholder="Paste your key" /><button class="secondary" id="openrouterKeySave">Save</button></div>
+        <div><button class="link" id="openrouterKeyGet">Get a key</button><button class="link" id="openrouterKeyRemove" hidden>Remove saved key</button></div>
+      </div>
+      <div id="keyMessage" class="muted"></div>
+      <small class="muted">Keys are checked with the provider, then stored encrypted by Windows for your account only.</small>
     </div>
 
     <div class="card">
