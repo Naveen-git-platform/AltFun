@@ -2,6 +2,8 @@ import type { ScreenCapture } from "./capture";
 import type { ChatExchange, ChatProvider, Providers } from "./providers/types";
 import { boxCentreInPixels, screenshotPointToDisplayLocal, type Point } from "../shared/geometry";
 import { shouldRefine, wipeCapturePixels, type ZoomRefineInput } from "./pointing/zoomRefine";
+import { elementListBlock } from "./pointing/uiaPrompt";
+import type { PixelRect, UiaSnapshot } from "./pointing/uiaProtocol";
 import type {
   EngineRecordingReady,
   EngineSpeakRequest,
@@ -41,6 +43,19 @@ export interface EnginePort {
   stopSpeaking(): void;
 }
 
+/**
+ * Exact positions from Windows UI Automation. Optional: without it (or when it fails) AltFun points from the
+ * screenshot alone. Injected so the companion stays free of Electron and PowerShell.
+ */
+export interface UiaMapPort {
+  /** The controls of the foreground window right now, or null. Never throws. */
+  snapshot(): Promise<UiaSnapshot | null>;
+  /** Where these words appear in the foreground window's text (physical pixels); empty when unknown. */
+  findText(phrase: string): Promise<PixelRect[]>;
+  /** Physical screen pixels to the display that holds the rectangle, in that display's own coordinates. */
+  toDisplayLocal(rect: PixelRect): { displayId: number; rect: PixelRect } | null;
+}
+
 export interface CompanionSettings {
   /** Fallback system-wide toggle shortcut, used only when hold-to-talk keys cannot be read. */
   hotkey: string;
@@ -63,6 +78,8 @@ export interface CompanionDependencies {
   engine: EnginePort | null;
   /** Captures every display, cursor display first. Injected so tests don't need a desktop. */
   captureScreens: () => Promise<ScreenCapture[]>;
+  /** Exact control positions from Windows; see UiaMapPort. */
+  uiaMap?: UiaMapPort;
   /**
    * Second, close-up look that places the arrow precisely (see pointing/zoomRefine.ts). Optional:
    * without it, or if it fails, the arrow goes to the first (coarse) answer.
@@ -113,6 +130,8 @@ export class Companion {
   private activeRecordingSession: number | null = null;
   /** Screenshot taken when the user pressed stop, so it shows what they were looking at while speaking. */
   private pendingCapture: Promise<ScreenCapture[]> | null = null;
+  /** The control map of the window in front, taken at the same moment as the pre-capture. */
+  private pendingUia: Promise<UiaSnapshot | null> | null = null;
   /** How the current recording was started: held key (release sends) or hands-free (a double-tap sends). */
   private listeningMode: "hold" | "hands-free" | "ask" | null = null;
   /** The ask hotkey is currently held: the cursor trail and screen grab are in progress. */
@@ -281,6 +300,9 @@ export class Companion {
     // is asking about what is on screen as they stop talking, not seconds later.
     this.pendingCapture = this.deps.captureScreens();
     this.pendingCapture.catch(() => {}); // a failure is reported when the capture is awaited
+    // The window in front right now is the one the question is about; ask Windows about it while the
+    // clip is being transcribed (about 3 s), so the control list adds no waiting.
+    this.pendingUia = this.deps.uiaMap ? this.deps.uiaMap.snapshot().catch(() => null) : null;
     this.setState("processing");
   }
 
@@ -497,6 +519,8 @@ export class Companion {
     this.activeRecordingSession = null;
     const preCapturedScreens = this.pendingCapture;
     this.pendingCapture = null;
+    const preUia = this.pendingUia;
+    this.pendingUia = null;
 
     // This clip is the spoken question of a circle-and-ask: continue that flow instead.
     if (this.pendingAsk) {
@@ -507,6 +531,7 @@ export class Companion {
     }
 
     if (recording.isSilentOrTooShort) {
+      preCapturedScreens?.then(wipeCapturePixels, () => {}); // nothing will use this capture: zero its pixels now
       this.reportNotice("Didn't catch any speech (too short or silent). Check that your microphone isn't muted.");
       this.setState("idle");
       this.scheduleTransientHide();
@@ -522,11 +547,12 @@ export class Companion {
       );
       if (requestAbort.signal.aborted) return;
       if (!transcript.trim()) {
+        preCapturedScreens?.then(wipeCapturePixels, () => {});
         this.reportNotice("Couldn't make out any words in that recording.");
         this.finishRequest(requestAbort);
         return;
       }
-      await this.respondTo(transcript.trim(), requestAbort, preCapturedScreens ?? undefined);
+      await this.respondTo(transcript.trim(), requestAbort, preCapturedScreens ?? undefined, preUia ?? undefined);
     } catch (error) {
       if (requestAbort.signal.aborted) return;
       this.reportError(error instanceof Error ? error.message : String(error));
@@ -559,6 +585,7 @@ export class Companion {
     userText: string,
     requestAbort: AbortController,
     preCapturedScreens?: Promise<ScreenCapture[]>,
+    preUia?: Promise<UiaSnapshot | null>,
   ): Promise<void> {
     this.lastUserText = userText;
     this.lastError = null;
@@ -573,6 +600,11 @@ export class Companion {
       captures = await capturing;
       if (requestAbort.signal.aborted) return;
 
+      // Exact controls of the window in front (null when unavailable: the screenshot alone then has to do).
+      const controls = preUia ? await preUia : this.deps.uiaMap ? await this.deps.uiaMap.snapshot().catch(() => null) : null;
+      if (requestAbort.signal.aborted) return;
+      const controlList = elementListBlock(controls);
+
       const replyText = await this.deps.providers.chat.streamChat({
         images: captures.map((capture) => ({
           jpegBase64: capture.jpegBase64,
@@ -580,14 +612,15 @@ export class Companion {
         })),
         systemPrompt: COMPANION_SYSTEM_PROMPT,
         history: [...this.history], // snapshot: later turns mutate this.history
-        userPrompt: userText,
+        // The list is for this turn only: it is not stored in the history (the screen will have changed).
+        userPrompt: controlList ? `${userText}\n\n${controlList}` : userText,
         signal: requestAbort.signal,
       });
       if (requestAbort.signal.aborted) return;
       if (!replyText.trim()) throw new Error("The model returned an empty reply. Try again, or pick another model.");
 
       const parsedReply = parsePointTag(replyText);
-      pointing = this.pointAtTarget(parsedReply, captures, userText, requestAbort.signal);
+      pointing = this.pointAtTarget(parsedReply, captures, userText, requestAbort.signal, controls);
 
       // Store the tag-free text so stale coordinates never mislead later turns.
       // A tag-only reply has no text; an empty assistant turn would be replayed to
@@ -627,6 +660,7 @@ export class Companion {
   private dropPendingCapture(): void {
     const pending = this.pendingCapture;
     this.pendingCapture = null;
+    this.pendingUia = null;
     pending?.then(wipeCapturePixels, () => {});
   }
 
@@ -648,7 +682,12 @@ export class Companion {
     captures: ScreenCapture[],
     question: string,
     signal: AbortSignal,
+    controls: UiaSnapshot | null = null,
   ): Promise<void> {
+    if (!parsedReply.coordinate && !parsedReply.box && parsedReply.elementId === null && parsedReply.phrase === null) return;
+
+    // 1. Exact: a control (or words) that Windows itself located. Falls through to the screenshot answer if not found.
+    if (await this.pointAtExact(parsedReply, controls, signal)) return;
     if (!parsedReply.coordinate && !parsedReply.box) return;
 
     const requestedScreen =
@@ -692,6 +731,29 @@ export class Companion {
       y: displayLocalPoint.y,
       label: parsedReply.label && parsedReply.label !== "none" ? parsedReply.label : null,
     });
+  }
+
+  /** Points at a control the model named by number, or at words found in the window's text. True if it did. */
+  private async pointAtExact(parsedReply: PointParseResult, controls: UiaSnapshot | null, signal: AbortSignal): Promise<boolean> {
+    const uiaMap = this.deps.uiaMap;
+    if (!uiaMap) return false;
+    let rect: PixelRect | null = null;
+    if (parsedReply.elementId !== null) {
+      rect = controls?.elements.find((element) => element.id === parsedReply.elementId)?.rect ?? null; // an invented number finds nothing
+    } else if (parsedReply.phrase !== null) {
+      const found = await uiaMap.findText(parsedReply.phrase).catch(() => []);
+      rect = found[0] ?? null;
+    }
+    if (signal.aborted) return true;
+    if (!rect) return false;
+    const local = uiaMap.toDisplayLocal(rect);
+    if (!local) return false;
+    this.deps.overlays.pointAt(local.displayId, {
+      x: local.rect.x + local.rect.width / 2,
+      y: local.rect.y + local.rect.height / 2,
+      label: parsedReply.label && parsedReply.label !== "none" ? parsedReply.label : null,
+    });
+    return true;
   }
 
   handleSpeechStarted(): void {

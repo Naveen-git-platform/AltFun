@@ -64,6 +64,7 @@ export function makeHarness(
     redact?: (text: string) => string;
     paused?: boolean;
     refinePoint?: CompanionDependencies["refinePoint"];
+    uiaMap?: CompanionDependencies["uiaMap"];
   } = {},
 ): Harness {
   const chatCalls: StreamChatRequest[] = [];
@@ -198,6 +199,7 @@ export function makeHarness(
     saveAlwaysShowBuddy: () => {},
     redact: options.redact,
     refinePoint: options.refinePoint,
+    uiaMap: options.uiaMap,
     savePaused: (paused) => pausedSaved.push(paused),
     onPausedChanged: (paused) => pausedChanged.push(paused),
   };

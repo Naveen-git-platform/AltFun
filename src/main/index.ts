@@ -222,6 +222,21 @@ async function start(): Promise<void> {
     // Full-resolution pixels are kept in memory only so the arrow can be placed from a close-up;
     // the Companion zeroes them as soon as the reply is done.
     captureScreens: () => captureAllScreens({ retainPixels: true }),
+    uiaMap: {
+      snapshot: () => uia.snapshot(1500),
+      findText: (phrase) => uia.findText(phrase),
+      toDisplayLocal: (rect) => {
+        // UI Automation reports physical pixels; the overlay works in display-local DIPs.
+        const topLeft = screen.screenToDipPoint({ x: rect.x, y: rect.y });
+        const bottomRight = screen.screenToDipPoint({ x: rect.x + rect.width, y: rect.y + rect.height });
+        const dip = { x: topLeft.x, y: topLeft.y, width: bottomRight.x - topLeft.x, height: bottomRight.y - topLeft.y };
+        const display = screen.getDisplayNearestPoint({ x: dip.x + dip.width / 2, y: dip.y + dip.height / 2 });
+        return {
+          displayId: display.id,
+          rect: { x: dip.x - display.bounds.x, y: dip.y - display.bounds.y, width: dip.width, height: dip.height },
+        };
+      },
+    },
     refinePoint: (input) => refineByZoom({ ...input, encodeJpeg: selectionDependencies.encodeJpeg }),
     selection,
     answerPopup,

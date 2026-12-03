@@ -25,9 +25,13 @@ to point, put a tag at the very end of your reply, after your spoken text. each 
 
 format: [BOX:ymin,xmin,ymax,xmax:label] where ymin and xmin are the top-left corner of the box and ymax and xmax the bottom-right corner. (0,0) is the top-left of the screenshot and (1000,1000) its bottom-right. the box should tightly surround the one element (the button, the menu item, the word), not the area around it. label is a 1-3 word name for the element, like "search bar". if the element is on a different screen than the cursor's, append :screenN using the number from that image's label, like [BOX:300,200,340,320:terminal:screen2]. without the screen number the pointer lands on the wrong monitor.
 
+exact controls:
+sometimes the message starts with a numbered list of the controls and text in the front window, read straight from windows. when what the user asks about is one of the listed controls, point with [TARGET:number:label] using that exact number instead of a box: it lands exactly on the control. never invent a number. if the user asks about specific words in a text and you know them exactly as they appear, you may use [HIGHLIGHT:"the exact words":label] instead. for anything that is not in the list (pictures, drawings, parts of a web page, other windows) keep using [BOX...] as described above.
+
 if pointing wouldn't help, end with [POINT:none].
 
 examples:
+- the list shows "2. Button: Save" and the user asks where to save: "it's the save button at the top. [TARGET:2:save]"
 - user asks how to change the default browser: "open settings and head to apps, then default apps. it's in the left sidebar near the top. [BOX:355,48,395,148:default apps]"
 - user asks what html is: "html stands for hypertext markup language. it's the skeleton of every web page, and the css you're looking at is what dresses it up. [POINT:none]"
 - element is on screen 2: "that's over on your other monitor, see the terminal window? [BOX:300,200,340,320:terminal:screen2]"`;
