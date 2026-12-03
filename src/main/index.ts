@@ -1,0 +1,573 @@
+import {
+  app,
+  clipboard,
+  globalShortcut,
+  ipcMain,
+  Menu,
+  nativeImage,
+  screen,
+  session,
+  Tray,
+  type IpcMainEvent,
+  type IpcMainInvokeEvent,
+} from "electron";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { captureAllScreens } from "./capture";
+import { Companion } from "./companion";
+import { runDoctor } from "./doctor/run";
+import { AnswerPopup } from "./ask/answerPopup";
+import { createSelectionDependencies } from "./ask/electronAdapters";
+import { refineByZoom } from "./pointing/zoomRefine";
+import { createVoiceProbe } from "./devtools/voiceTest";
+import { SelectionService } from "./ask/selectionService";
+import { chordNeedsSystemMenuBlock, createSystemMenuBlocker, type SystemMenuBlocker } from "./keys/blocker";
+import { KeyboardController, createWindowsKeyReader } from "./keys/keyboard";
+import { runAskTest } from "./devtools/askTest";
+import { runKeyProbe } from "./keys/probe";
+import { parseChord } from "./keys/virtualKeys";
+import { parseDoctorArgs } from "./doctor/options";
+import { loadConfig, persistSettings } from "./config";
+import { EngineBridge } from "./engine";
+import { OverlayManager } from "./overlays";
+import { PanelWindow } from "./panel";
+import { createChatProvider, createProviders } from "./providers/registry";
+import { fetchOpenRouterVisionModels, type OpenRouterModelInfo } from "./providers/openrouter/catalog";
+import { isChatProviderId, isPlausibleModelId } from "./providerConfig";
+import { screenCaptureCheck } from "./doctor/desktopChecks";
+import { createRedactor, runChecks, type Check } from "./doctor/framework";
+import { geminiKeyCheck, openRouterKeyCheck, openRouterModelCheck } from "./doctor/liveChecks";
+import {
+  geminiReachabilityCheck,
+  keyPresenceChecks,
+  openRouterCatalogCheck,
+  openRouterReachabilityCheck,
+} from "./doctor/networkChecks";
+import { Channels, type DiagnosticItem, type ModelChoice } from "../shared/ipc";
+
+// esbuild emits dist/main/index.js, so renderer assets sit one level up.
+const distRoot = path.join(__dirname, "..");
+const preloadScriptPath = path.join(distRoot, "preload", "preload.js");
+const rendererFile = (name: string) => path.join(distRoot, "renderer", name);
+const isSelfTest = process.argv.includes("--selftest");
+const isDoctor = process.argv.includes("--doctor");
+const isKeyProbe = process.argv.includes("--keyprobe");
+const isAskTest = process.argv.includes("--asktest");
+const isPointTest = process.argv.includes("--pointtest");
+const isRealAppTest = process.argv.includes("--realapptest");
+const isDisplayTest = process.argv.includes("--displaytest");
+const isVoiceTest = process.argv.includes("--voicetest");
+
+// The self-test changes settings through the panel; never let that touch the user's real settings file.
+if (isSelfTest || isAskTest || isPointTest || isRealAppTest || isDisplayTest || isVoiceTest) app.setPath("userData", path.join(os.tmpdir(), "altfun-selftest"));
+// The ask test must start from default settings, not whatever an earlier self-test left behind.
+if (isAskTest || isPointTest || isRealAppTest || isVoiceTest) fs.rmSync(path.join(os.tmpdir(), "altfun-selftest", "settings.json"), { force: true });
+
+app.setAppUserModelId("com.altfun.app");
+
+// The doctor is a one-shot diagnostic that must work even while AltFun is running.
+if (!isDoctor && !isKeyProbe && !isPointTest && !isRealAppTest && !app.requestSingleInstanceLock()) {
+  app.quit();
+} else {
+  app
+    .whenReady()
+    .then(isDoctor ? startDoctor : isKeyProbe ? startKeyProbe : isPointTest ? startPointTest : isRealAppTest ? startRealAppTest : start)
+    .catch((error) => {
+      // A throw during startup would otherwise leave an invisible process holding the single-instance lock.
+      console.error("AltFun failed to start:", error);
+      app.exit(1);
+    });
+}
+
+// A tray app has no main window, so closing windows must not quit it.
+app.on("window-all-closed", () => {});
+
+/** `npm run pointtest`: measures pointing accuracy (see devtools/pointTest.ts). Needs a real key; uses AltFun's own test page. */
+async function startPointTest(): Promise<void> {
+  const flag = (name: string) => process.argv.find((argument) => argument.startsWith("--" + name + "="))?.split("=")[1];
+  const config = loadConfig();
+  const exitCode = await (async () => {
+    try {
+      const { runPointTestOnTestPage } = await import("./devtools/pointTest");
+      await runPointTestOnTestPage(config, {
+        variantIds: (flag("variants") ?? "box,shipped").split(","),
+        models: (flag("models") ?? config.geminiChatModel).split(","),
+        offsetPx: Number(flag("offset") ?? 0),
+        limit: flag("limit") ? Number(flag("limit")) : null,
+        reportDirectory: path.join(app.getAppPath(), "docs", "measurements"),
+      });
+      return 0;
+    } catch (error) {
+      console.error("pointtest failed:", error);
+      return 1;
+    }
+  })();
+  app.exit(exitCode);
+}
+
+/** `npm run realapptest`: measures pointing accuracy on real apps with Windows UI Automation as ground truth (see devtools/realAppTest.ts). */
+async function startRealAppTest(): Promise<void> {
+  const flag = (name: string) => process.argv.find((argument) => argument.startsWith("--" + name + "="))?.split("=")[1];
+  const config = loadConfig();
+  const exitCode = await (async () => {
+    try {
+      const { runRealAppTest } = await import("./devtools/realAppTest");
+      await runRealAppTest(config, {
+        variantIds: (flag("variants") ?? "box,shipped").split(","),
+        models: (flag("models") ?? config.geminiChatModel).split(","),
+        perApp: Number(flag("per-app") ?? 15),
+        onlyApps: flag("apps") ? flag("apps")!.split(",") : [],
+        offsetPx: Number(flag("offset") ?? 0),
+        dry: flag("dry") === "1",
+        reportDirectory: path.join(app.getAppPath(), "docs", "measurements"),
+        scriptPath: path.join(app.getAppPath(), "scripts", "uia.ps1"),
+      });
+      return 0;
+    } catch (error) {
+      console.error("realapptest failed:", error);
+      return 1;
+    }
+  })();
+  app.exit(exitCode);
+}
+
+/** `npm run keyprobe`: shows which keys Windows reports (to find out what Fn+Alt really sends). */
+async function startKeyProbe(): Promise<void> {
+  const reader = createWindowsKeyReader();
+  if (!reader) {
+    console.log("The Windows keyboard reader could not start, so keys cannot be probed.");
+    app.exit(1);
+    return;
+  }
+  const secondsFlag = process.argv.find((argument) => argument.startsWith("--seconds="));
+  const seconds = Math.min(120, Math.max(5, Number(secondsFlag?.split("=")[1]) || 20));
+  await runKeyProbe((code) => reader.isDown(code), seconds, console.log);
+  app.exit(0);
+}
+
+async function startDoctor(): Promise<void> {
+  session.defaultSession.setPermissionRequestHandler((_webContents, permission, callback) => {
+    callback(permission === "media");
+  });
+  let exitCode = 1;
+  try {
+    exitCode = await runDoctor({
+      config: loadConfig(),
+      options: parseDoctorArgs(process.argv),
+      preloadScriptPath,
+      rendererFile,
+    });
+  } catch (error) {
+    console.error("doctor crashed:", error);
+  }
+  app.exit(exitCode);
+}
+
+async function start(): Promise<void> {
+  const config = loadConfig();
+
+  if (isSelfTest || isVoiceTest) {
+    // Surface renderer errors (including CSP violations) in the terminal.
+    app.on("web-contents-created", (_event, webContents) => {
+      webContents.on("console-message", (event: any) => {
+        console.log(`[renderer:${event.level}] ${event.message}`);
+      });
+    });
+  }
+
+  // Only our own local pages ever run here; allow the microphone for them.
+  session.defaultSession.setPermissionRequestHandler((_webContents, permission, callback) => {
+    callback(permission === "media");
+  });
+
+  const overlays = new OverlayManager(preloadScriptPath, rendererFile("overlay.html"));
+  // Declared first so the Pause callback below can start/stop it.
+  let keyboard: KeyboardController | null = null;
+  let askKeyboard: KeyboardController | null = null;
+  let systemMenuBlocker: SystemMenuBlocker | null = null;
+  let refreshTrayMenu: () => void = () => {};
+  const answerPopup = new AnswerPopup(preloadScriptPath, rendererFile("answer.html"));
+  // `npm run voicetest` times each stage of the spoken round trip (see devtools/voiceTest.ts).
+  const voiceProbe = isVoiceTest ? createVoiceProbe() : null;
+  const selectionDependencies = createSelectionDependencies();
+  const selection = new SelectionService(selectionDependencies);
+  const companion = new Companion({
+    settings: config,
+    providers: voiceProbe ? voiceProbe.wrapProviders(createProviders(config)) : createProviders(config),
+    overlays,
+    engine: null,
+    // Full-resolution pixels are kept in memory only so the arrow can be placed from a close-up;
+    // the Companion zeroes them as soon as the reply is done.
+    captureScreens: () => captureAllScreens({ retainPixels: true }),
+    refinePoint: (input) => refineByZoom({ ...input, encodeJpeg: selectionDependencies.encodeJpeg }),
+    selection,
+    answerPopup,
+    saveAlwaysShowBuddy: (alwaysShowBuddy) => persistSettings({ alwaysShowBuddy }),
+    savePaused: (paused) => persistSettings({ paused }),
+    onPausedChanged: (paused) => {
+      // While paused nothing may react to the keyboard at all.
+      if (paused) {
+        keyboard?.stop();
+        askKeyboard?.stop();
+        systemMenuBlocker?.stop();
+      } else {
+        keyboard?.start();
+        askKeyboard?.start();
+        systemMenuBlocker?.start();
+      }
+      refreshTrayMenu();
+    },
+    redact: createRedactor([config.geminiApiKey, config.openRouterApiKey]),
+  });
+
+  const engine = new EngineBridge(preloadScriptPath, rendererFile("engine.html"), {
+    onRecordingReady: (recording) => {
+      voiceProbe?.noteRecording(recording);
+      void companion.handleRecording(recording);
+    },
+    onAudioLevel: (level) => {
+      voiceProbe?.noteAudioLevel(level);
+      companion.handleAudioLevel(level);
+    },
+    onSpeechStarted: () => {
+      voiceProbe?.noteSpeechStarted();
+      companion.handleSpeechStarted();
+    },
+    onSpeechEnded: () => {},
+    onError: (message) => companion.handleEngineError(message),
+  });
+  voiceProbe?.instrumentEngine(engine);
+  companion.attachEngine(engine);
+
+  // ---- push-to-talk: hold a key to talk, release to send; double-tap for hands-free ----
+  // The Alt+Space blocker swallows Space, which hides it from Windows' key table; it reports it back here.
+  const keyReader = createWindowsKeyReader((virtualKey) => systemMenuBlocker?.isVirtualKeyHeld(virtualKey) ?? false);
+  if (keyReader) {
+    try {
+      const chord = parseChord(config.holdKeys);
+      keyboard = new KeyboardController(chord, keyReader, {
+        onGesture: (gesture) => {
+          if (gesture === "hold-start") companion.beginPushToTalk();
+          else if (gesture === "hold-end") companion.endPushToTalk();
+          else if (gesture === "hold-cancel") companion.cancelPushToTalk();
+          else companion.toggleHandsFree();
+        },
+      });
+      config.holdKeysLabel = chord.label;
+      if (!config.paused) keyboard.start();
+    } catch (error) {
+      companion.reportStartupProblem(`ALTFUN_HOLD_KEYS is invalid: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  }
+
+  // ---- circle something and ask: hold the ask keys, circle with the cursor, release ----
+  if (keyReader) {
+    try {
+      const askChord = parseChord(config.askKeys);
+      askKeyboard = new KeyboardController(
+        askChord,
+        keyReader,
+        {
+          onGesture: (gesture) => {
+            if (gesture === "hold-start") companion.beginAskSelection();
+            else if (gesture === "hold-end") companion.endAskSelection();
+            else if (gesture === "hold-cancel") companion.cancelAskSelection();
+            // a double-tap of the ask keys has no meaning
+          },
+        },
+        // A two-key chord pressed together is deliberate, so start quickly (a hold must still beat a tap).
+        { holdMs: 120, tapMaxMs: 100, doubleTapGapMs: 300 },
+      );
+      config.askKeysLabel = askChord.label;
+      if (chordNeedsSystemMenuBlock(askChord)) {
+        // Alt+Space would otherwise open the focused window's system menu on every press.
+        systemMenuBlocker = createSystemMenuBlocker();
+        if (!systemMenuBlocker) {
+          companion.reportStartupProblem(
+            "Alt+Space may open a window menu: the keyboard blocker could not start. Set ALTFUN_ASK_KEYS to another combination, e.g. Alt+Q.",
+          );
+        }
+      }
+      if (!config.paused) {
+        askKeyboard.start();
+        systemMenuBlocker?.start();
+      }
+    } catch (error) {
+      companion.reportStartupProblem(`ALTFUN_ASK_KEYS is invalid: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  }
+
+  overlays.rebuildForCurrentDisplays();
+  overlays.setBuddyVisible(config.alwaysShowBuddy && !config.paused);
+  // Windows fires several display events in a burst (plug, resolution, DPI, work area):
+  // rebuild once after it settles instead of destroying windows mid-flight each time.
+  let rebuildTimer: NodeJS.Timeout | null = null;
+  const rebuildOverlays = () => {
+    if (rebuildTimer) clearTimeout(rebuildTimer);
+    rebuildTimer = setTimeout(() => overlays.rebuildForCurrentDisplays(), 400);
+  };
+  screen.on("display-added", rebuildOverlays);
+  screen.on("display-removed", rebuildOverlays);
+  screen.on("display-metrics-changed", rebuildOverlays);
+
+  // ---- tray + panel ------------------------------------------------------
+  const tray = new Tray(nativeImage.createFromPath(path.join(distRoot, "..", "assets", "tray.png")));
+  tray.setToolTip("AltFun");
+  const panel = new PanelWindow(preloadScriptPath, rendererFile("panel.html"), tray);
+  tray.on("click", () => panel.toggle());
+  refreshTrayMenu = () => {
+    tray.setToolTip(config.paused ? "AltFun (paused)" : "AltFun");
+    tray.setContextMenu(
+      Menu.buildFromTemplate([
+        { label: config.paused ? "Resume AltFun" : "Pause AltFun", click: () => companion.setPaused(!config.paused) },
+        { type: "separator" },
+        { label: "Quit AltFun", click: () => app.quit() },
+      ]),
+    );
+  };
+  refreshTrayMenu();
+
+  const pushStatusToPanel = () => {
+    if (!panel.webContents.isDestroyed()) panel.webContents.send(Channels.panelStatus, companion.getStatus());
+  };
+  companion.setStatusListener(pushStatusToPanel);
+
+  // Every window shares one preload bridge, so the channel allow-list alone can't tell windows apart.
+  // Panel-only actions (ask, quit, settings, diagnostics) are accepted from the panel window and no other.
+  const fromPanel =
+    <Args extends unknown[]>(handler: (...args: Args) => void) =>
+    (event: IpcMainEvent, ...args: Args) => {
+      if (event.sender === panel.webContents) handler(...args);
+    };
+  const invokeFromPanel =
+    <Result>(handler: () => Result) =>
+    (event: IpcMainInvokeEvent): Result => {
+      if (event.sender !== panel.webContents) throw new Error("Not allowed from this window.");
+      return handler();
+    };
+
+  ipcMain.handle(Channels.panelGetStatus, invokeFromPanel(() => companion.getStatus()));
+  ipcMain.on(
+    Channels.panelAsk,
+    fromPanel((text: unknown) => {
+      if (typeof text === "string") void companion.handleUserUtterance(text);
+    }),
+  );
+  ipcMain.on(Channels.panelToggleListening, fromPanel(() => companion.toggleListening()));
+  ipcMain.on(
+    Channels.panelSetAlwaysShowBuddy,
+    fromPanel((value: unknown) => companion.setAlwaysShowBuddy(value === true)),
+  );
+  ipcMain.on(Channels.panelQuit, fromPanel(() => app.quit()));
+  ipcMain.on(Channels.panelSetPaused, fromPanel((value: unknown) => companion.setPaused(value === true)));
+
+  // The answer pop-up: copy puts MAIN's copy of the text on the clipboard (the page never supplies it).
+  const fromAnswerPopup =
+    (handler: () => void) =>
+    (event: IpcMainEvent) => {
+      if (answerPopup.webContents && event.sender === answerPopup.webContents) handler();
+    };
+  ipcMain.on(Channels.answerCopy, fromAnswerPopup(() => void clipboard.writeText(answerPopup.textToCopy)));
+  ipcMain.on(Channels.answerClose, fromAnswerPopup(() => answerPopup.hide()));
+
+  // ---- provider settings (input from a window is untrusted: validate it) ------
+  ipcMain.on(
+    Channels.panelSetChatProvider,
+    fromPanel((value: unknown) => {
+      if (!isChatProviderId(value)) return;
+      config.chatProvider = value;
+      persistSettings({ chatProvider: value });
+      companion.setChatProvider(createChatProvider(config));
+    }),
+  );
+  ipcMain.on(
+    Channels.panelSetOpenRouterModel,
+    fromPanel((value: unknown) => {
+      if (!isPlausibleModelId(value)) return;
+      config.openRouterModel = value;
+      persistSettings({ openRouterModel: value });
+      companion.setChatProvider(createChatProvider(config)); // rebuild so the new model is used
+    }),
+  );
+
+  // The public catalog changes slowly; cache it so opening the dropdown is instant.
+  let catalogCache: { fetchedAt: number; models: OpenRouterModelInfo[] } | null = null;
+  ipcMain.handle(Channels.panelListModels, async (event): Promise<ModelChoice[]> => {
+    if (event.sender !== panel.webContents) throw new Error("Not allowed from this window.");
+    if (!catalogCache || Date.now() - catalogCache.fetchedAt > 10 * 60_000) {
+      catalogCache = { fetchedAt: Date.now(), models: await fetchOpenRouterVisionModels() };
+    }
+    return catalogCache.models.map(({ id, name, isFree }) => ({ id, name, isFree }));
+  });
+
+  // The panel's "Run checks" button: the checks that are safe to run inside the live app.
+  ipcMain.handle(Channels.panelRunDiagnostics, async (event): Promise<DiagnosticItem[]> => {
+    if (event.sender !== panel.webContents) throw new Error("Not allowed from this window.");
+    const checks: Check[] = [
+      ...keyPresenceChecks(config),
+      geminiReachabilityCheck(),
+      openRouterReachabilityCheck(),
+      openRouterCatalogCheck(),
+      screenCaptureCheck(),
+      geminiKeyCheck(config),
+      openRouterKeyCheck(config),
+      openRouterModelCheck(config),
+    ];
+    const reports = await runChecks(checks, { redact: createRedactor([config.geminiApiKey, config.openRouterApiKey]) });
+    return reports.map(({ id, title, status, detail, fix }) => ({ id, title, status, detail, fix }));
+  });
+  ipcMain.on(Channels.overlayPointFinished, (_event, sequence: unknown) => {
+    if (typeof sequence === "number") overlays.notifyPointFinished(sequence);
+    pushStatusToPanel();
+  });
+
+  // ---- fallback hotkey ---------------------------------------------------
+  // Only used when the keyboard-state reader could not start. Electron's globalShortcut reports
+  // key-DOWN only, so this fallback is a plain toggle: press once to listen, again to send.
+  if (!keyboard) {
+    let hotkeyRegistered = false;
+    try {
+      // register() returns false when taken and THROWS on a malformed accelerator (bad ALTFUN_HOTKEY).
+      hotkeyRegistered = globalShortcut.register(config.hotkey, () => companion.toggleListening());
+    } catch (error) {
+      console.warn(`[altfun] invalid hotkey "${config.hotkey}": ${String(error)}`);
+    }
+    if (!hotkeyRegistered) {
+      // Tell the user in the panel, not just a console nobody sees.
+      companion.reportStartupProblem(
+        `Hold-to-talk is unavailable and the fallback hotkey ${config.hotkey} could not be registered. Use the panel's talk button, or set ALTFUN_HOTKEY.`,
+      );
+    }
+  }
+
+  app.on("will-quit", () => {
+    keyboard?.stop();
+    askKeyboard?.stop();
+    systemMenuBlocker?.stop();
+    selection.discard();
+    answerPopup.destroy();
+    globalShortcut.unregisterAll();
+    overlays.destroy();
+    engine.destroy();
+  });
+
+  if (isSelfTest) await runSelfTest(overlays, panel, companion);
+  if (isVoiceTest && voiceProbe) {
+    // Spoken end-to-end test through the real microphone (devtools/voiceTest.ts). Chat is a stub: no screen content is sent.
+    const { runVoiceTest } = await import("./devtools/voiceTest");
+    const flagValue = process.argv.find((argument) => argument.startsWith("--phrases="))?.split("=")[1];
+    const passed = await runVoiceTest({
+      companion,
+      probe: voiceProbe,
+      reportDirectory: path.join(app.getAppPath(), "docs", "measurements"),
+      phraseLimit: flagValue ? Number(flagValue) : null,
+      autoOnly: process.argv.includes("--auto=1"),
+    });
+    app.exit(passed ? 0 : 1);
+  }
+  if (isDisplayTest) {
+    // Hardware check of the multi-monitor logic: reports, then flies the arrow across every display (devtools/displayTest.ts).
+    const { runDisplayTest } = await import("./devtools/displayTest");
+    app.exit((await runDisplayTest(overlays)) ? 0 : 1);
+  }
+  if (isAskTest) {
+    // End-to-end test of circle-to-ask with real keys, cursor, capture and model (see devtools/askTest.ts).
+    const passed = await runAskTest({ companion, answerPopup, selection, overlays, snapshotDirectory: distRoot });
+    app.exit(passed ? 0 : 1);
+  }
+}
+
+/**
+ * `electron . --selftest`: exercises the parts that need a real desktop
+ * (display enumeration, capture, overlay flight) without any API keys, prints
+ * a JSON report and exits.
+ */
+async function runSelfTest(overlays: OverlayManager, panel: PanelWindow, companion: Companion): Promise<void> {
+  try {
+    const captures = await captureAllScreens();
+    const report = {
+      displays: screen.getAllDisplays().map((display) => ({
+        id: display.id,
+        bounds: display.bounds,
+        scaleFactor: display.scaleFactor,
+      })),
+      captures: captures.map((capture) => ({
+        label: capture.label,
+        screenshot: `${capture.screenshotWidth}x${capture.screenshotHeight}`,
+        jpegKiB: Math.round((capture.jpegBase64.length * 3) / 4 / 1024),
+      })),
+      overlayCount: overlays.overlayCount,
+    };
+    console.log(`SELFTEST ${JSON.stringify(report)}`);
+
+    // Fly the buddy to the centre of the primary display so it can be seen.
+    const primary = captures[0];
+    overlays.pointAt(primary.display.id, {
+      x: primary.displayBounds.width / 2,
+      y: primary.displayBounds.height / 2,
+      label: "self test",
+    });
+    // Flight takes <=1.4s, then the label types out; snapshot once it has landed.
+    await new Promise((resolve) => setTimeout(resolve, 2800));
+    console.log(`SELFTEST overlay dom: ${await overlays.inspectOverlay(primary.display.id)}`);
+    const snapshot = await overlays.snapshotOverlay(primary.display.id);
+    if (snapshot) {
+      const snapshotPath = path.join(distRoot, "selftest-overlay.png");
+      fs.writeFileSync(snapshotPath, snapshot);
+      console.log(`SELFTEST overlay snapshot: ${snapshotPath}`);
+    }
+    await selfTestPanel(panel, companion);
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    app.exit(0);
+  } catch (error) {
+    console.error("SELFTEST FAILED", error);
+    app.exit(1);
+  }
+}
+
+/**
+ * Drives the real panel page: switch provider to OpenRouter (which fetches the
+ * live public catalog through main), then press "Run checks". Reads results
+ * back from the DOM, so it proves the IPC wiring, not just that the HTML loads.
+ */
+async function selfTestPanel(panel: PanelWindow, companion: Companion): Promise<void> {
+  panel.toggle(); // shows the window so it can be captured
+  await new Promise((resolve) => setTimeout(resolve, 800));
+
+  const dom = await panel.webContents.executeJavaScript(`(async () => {
+    const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+    const provider = document.getElementById('provider');
+    provider.value = 'openrouter';
+    provider.dispatchEvent(new Event('change'));
+    await wait(3500);
+    const groups = [...document.querySelectorAll('#orModel optgroup')].map((group) => group.label + ':' + group.children.length);
+    const modelFieldHidden = document.getElementById('orModelField').hidden;
+    document.getElementById('runChecks').click();
+    await wait(9000);
+    const rows = [...document.querySelectorAll('#diag div')].map((row) => row.textContent.slice(0, 110));
+    // Pause / Resume through the real button, reading the page back each time.
+    const snapshot = () => ({
+      pill: document.getElementById('pill').textContent,
+      pauseLabel: document.getElementById('pause').textContent,
+      bannerShown: !document.getElementById('pausedBanner').hidden,
+      askDisabled: document.getElementById('ask').disabled,
+      hint: document.getElementById('hint').textContent.slice(0, 70),
+    });
+    const before = snapshot();
+    document.getElementById('pause').click();
+    await wait(600);
+    const whilePaused = snapshot();
+    document.getElementById('pause').click();
+    await wait(600);
+    const afterResume = snapshot();
+    return JSON.stringify({ providerValue: provider.value, modelFieldHidden, groups, diagRows: rows.length, before, whilePaused, afterResume });
+  })()`);
+  console.log(`SELFTEST panel dom: ${dom}`);
+  console.log(`SELFTEST companion settings: ${JSON.stringify(companion.getStatus().settings)}`);
+
+  const image = await panel.webContents.capturePage();
+  const shotPath = path.join(distRoot, "selftest-panel.png");
+  fs.writeFileSync(shotPath, image.toPNG());
+  console.log(`SELFTEST panel snapshot: ${shotPath}`);
+}

@@ -1,0 +1,133 @@
+{
+  "measuredAt": "2026-12-01T15:08:12.810Z",
+  "phrases": [
+    {
+      "phrase": "where is the save button",
+      "transcript": "",
+      "wer": 1,
+      "exact": false,
+      "firstWordHeard": false,
+      "lastWordHeard": false,
+      "clipSeconds": 10.6,
+      "silentOrTooShort": false,
+      "pressToFirstAudioMs": 2621,
+      "releaseToClipMs": 1029,
+      "transcribeMs": 8888,
+      "releaseToSpeechMs": null,
+      "completed": true
+    },
+    {
+      "phrase": "how do I change the brightness",
+      "transcript": "",
+      "wer": 1,
+      "exact": false,
+      "firstWordHeard": false,
+      "lastWordHeard": false,
+      "clipSeconds": 7.7,
+      "silentOrTooShort": false,
+      "pressToFirstAudioMs": 1511,
+      "releaseToClipMs": 627,
+      "transcribeMs": 3178,
+      "releaseToSpeechMs": null,
+      "completed": true
+    },
+    {
+      "phrase": "what is the capital of France",
+      "transcript": "",
+      "wer": 1,
+      "exact": false,
+      "firstWordHeard": false,
+      "lastWordHeard": false,
+      "clipSeconds": 11.4,
+      "silentOrTooShort": false,
+      "pressToFirstAudioMs": 1842,
+      "releaseToClipMs": 2921,
+      "transcribeMs": 5005,
+      "releaseToSpeechMs": null,
+      "completed": true
+    },
+    {
+      "phrase": "open the settings menu please",
+      "transcript": "Please.",
+      "wer": 0.8,
+      "exact": false,
+      "firstWordHeard": false,
+      "lastWordHeard": true,
+      "clipSeconds": 2.7,
+      "silentOrTooShort": false,
+      "pressToFirstAudioMs": 1810,
+      "releaseToClipMs": 685,
+      "transcribeMs": 2757,
+      "releaseToSpeechMs": 11764,
+      "completed": true
+    },
+    {
+      "phrase": "can you explain what a pivot table is",
+      "transcript": "Can you explain what a pivot table is?",
+      "wer": 0,
+      "exact": true,
+      "firstWordHeard": true,
+      "lastWordHeard": true,
+      "clipSeconds": 5.4,
+      "silentOrTooShort": false,
+      "pressToFirstAudioMs": 1129,
+      "releaseToClipMs": 4885,
+      "transcribeMs": 4080,
+      "releaseToSpeechMs": 12821,
+      "completed": true
+    },
+    {
+      "phrase": "turn the volume down a little",
+      "transcript": "Turn the volume down a little.",
+      "wer": 0,
+      "exact": true,
+      "firstWordHeard": true,
+      "lastWordHeard": true,
+      "clipSeconds": 3.9,
+      "silentOrTooShort": false,
+      "pressToFirstAudioMs": 1337,
+      "releaseToClipMs": -10,
+      "transcribeMs": 2889,
+      "releaseToSpeechMs": 6461,
+      "completed": true
+    }
+  ],
+  "edges": {
+    "quickTap": {
+      "stateAfter": "idle",
+      "engineStarted": false,
+      "transcriptionCalled": false
+    },
+    "silentHold": {
+      "stateAfter": "idle",
+      "clipSilentOrTooShort": false,
+      "transcriptionCalled": true,
+      "message": "Didn't catch any speech (too short or silent). Check that your microphone isn't muted."
+    },
+    "handsFree": {
+      "listeningAfterDoubleTap": true,
+      "transcript": null,
+      "wer": 1,
+      "exact": false,
+      "firstWordHeard": false,
+      "lastWordHeard": false,
+      "completed": false
+    }
+  },
+  "summary": {
+    "phrases": 6,
+    "meanWer": 0.6333333333333333,
+    "medianWer": 0.9,
+    "exactShare": 0.3333333333333333,
+    "firstWordShare": 0.3333333333333333,
+    "lastWordShare": 0.5
+  },
+  "medians": {
+    "pressToMic": 1660.5,
+    "releaseToClip": 857,
+    "transcribe": 3629,
+    "releaseToTranscript": 5866,
+    "releaseToSpeech": 11764,
+    "clipSeconds": 6.550000000000001
+  }
+}

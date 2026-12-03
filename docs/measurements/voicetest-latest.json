@@ -1,0 +1,133 @@
+{
+  "measuredAt": "2026-12-01T15:14:36.465Z",
+  "phrases": [
+    {
+      "phrase": "where is the save button",
+      "transcript": "",
+      "wer": 1,
+      "exact": false,
+      "firstWordHeard": false,
+      "lastWordHeard": false,
+      "clipSeconds": 1.4,
+      "silentOrTooShort": false,
+      "pressToFirstAudioMs": 2358,
+      "releaseToClipMs": 841,
+      "transcribeMs": 3139,
+      "releaseToSpeechMs": null,
+      "completed": true
+    },
+    {
+      "phrase": "how do I change the brightness",
+      "transcript": "How do I change the brightness?",
+      "wer": 0,
+      "exact": true,
+      "firstWordHeard": true,
+      "lastWordHeard": true,
+      "clipSeconds": 3.9,
+      "silentOrTooShort": false,
+      "pressToFirstAudioMs": 1937,
+      "releaseToClipMs": 697,
+      "transcribeMs": 2891,
+      "releaseToSpeechMs": 7531,
+      "completed": true
+    },
+    {
+      "phrase": "what is the capital of France",
+      "transcript": "What is the capital of France?",
+      "wer": 0,
+      "exact": true,
+      "firstWordHeard": true,
+      "lastWordHeard": true,
+      "clipSeconds": 3.9,
+      "silentOrTooShort": false,
+      "pressToFirstAudioMs": 1462,
+      "releaseToClipMs": 740,
+      "transcribeMs": 5306,
+      "releaseToSpeechMs": 9669,
+      "completed": true
+    },
+    {
+      "phrase": "open the settings menu please",
+      "transcript": "Open the settings menu, please.",
+      "wer": 0,
+      "exact": true,
+      "firstWordHeard": true,
+      "lastWordHeard": true,
+      "clipSeconds": 4.3,
+      "silentOrTooShort": false,
+      "pressToFirstAudioMs": 1504,
+      "releaseToClipMs": 708,
+      "transcribeMs": 2803,
+      "releaseToSpeechMs": 7763,
+      "completed": true
+    },
+    {
+      "phrase": "can you explain what a pivot table is",
+      "transcript": "Can you explain what a periodic table is?",
+      "wer": 0.125,
+      "exact": false,
+      "firstWordHeard": true,
+      "lastWordHeard": true,
+      "clipSeconds": 4.4,
+      "silentOrTooShort": false,
+      "pressToFirstAudioMs": 1475,
+      "releaseToClipMs": 676,
+      "transcribeMs": 2903,
+      "releaseToSpeechMs": 7432,
+      "completed": true
+    },
+    {
+      "phrase": "turn the volume down a little",
+      "transcript": "Turn the volume down a little.",
+      "wer": 0,
+      "exact": true,
+      "firstWordHeard": true,
+      "lastWordHeard": true,
+      "clipSeconds": 4.1,
+      "silentOrTooShort": false,
+      "pressToFirstAudioMs": 1321,
+      "releaseToClipMs": 633,
+      "transcribeMs": 3130,
+      "releaseToSpeechMs": 7170,
+      "completed": true
+    }
+  ],
+  "edges": {
+    "quickTap": {
+      "stateAfter": "idle",
+      "engineStarted": false,
+      "transcriptionCalled": false
+    },
+    "silentHold": {
+      "stateAfter": "idle",
+      "clipSilentOrTooShort": true,
+      "transcriptionCalled": false,
+      "message": "Didn't catch any speech (too short or silent). Check that your microphone isn't muted."
+    },
+    "handsFree": {
+      "listeningAfterDoubleTap": false,
+      "transcript": "What is the tallest mountain in the world?",
+      "wer": 0,
+      "exact": true,
+      "firstWordHeard": true,
+      "lastWordHeard": true,
+      "completed": true
+    }
+  },
+  "summary": {
+    "phrases": 6,
+    "meanWer": 0.1875,
+    "medianWer": 0,
+    "exactShare": 0.6666666666666666,
+    "firstWordShare": 0.8333333333333334,
+    "lastWordShare": 0.8333333333333334
+  },
+  "medians": {
+    "pressToMic": 1489.5,
+    "releaseToClip": 702.5,
+    "transcribe": 3016.5,
+    "releaseToTranscript": 3676.5,
+    "releaseToSpeech": 7531,
+    "clipSeconds": 4
+  }
+}

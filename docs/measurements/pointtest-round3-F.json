@@ -1,0 +1,121 @@
+{
+  "measuredAt": "2026-11-30T20:49:51.952Z",
+  "display": {
+    "x": 0,
+    "y": 0,
+    "width": 1536,
+    "height": 864,
+    "scaleFactor": 1.25
+  },
+  "offsetPx": 0,
+  "runs": [
+    {
+      "model": "gemini-3.5-flash-lite",
+      "variant": "F",
+      "description": "BOX then tighter ZOOM: crop 360x236 around it, enlarged 2x, and re-ask",
+      "summary": [
+        {
+          "group": "icon-28px",
+          "attempts": 8,
+          "answeredRate": 1,
+          "hitRate": 1,
+          "lenientHitRate": 1,
+          "medianPx": 0.2555846154702454,
+          "p90Px": 0.5153072335315619,
+          "medianLatencyMs": 7515
+        },
+        {
+          "group": "menu-14px",
+          "attempts": 8,
+          "answeredRate": 1,
+          "hitRate": 1,
+          "lenientHitRate": 1,
+          "medianPx": 0.8408522543058303,
+          "p90Px": 1.6933694559989456,
+          "medianLatencyMs": 7253
+        },
+        {
+          "group": "sidebar-row",
+          "attempts": 7,
+          "answeredRate": 1,
+          "hitRate": 1,
+          "lenientHitRate": 1,
+          "medianPx": 70.34309009419475,
+          "p90Px": 72.02382113412355,
+          "medianLatencyMs": 7388
+        },
+        {
+          "group": "button-large",
+          "attempts": 2,
+          "answeredRate": 1,
+          "hitRate": 1,
+          "lenientHitRate": 1,
+          "medianPx": 0.5184369471541241,
+          "p90Px": 0.7512243292520607,
+          "medianLatencyMs": 7828.5
+        },
+        {
+          "group": "button-medium",
+          "attempts": 2,
+          "answeredRate": 1,
+          "hitRate": 1,
+          "lenientHitRate": 1,
+          "medianPx": 0.44122614660813175,
+          "p90Px": 0.5881857057785586,
+          "medianLatencyMs": 7675.5
+        },
+        {
+          "group": "button-small",
+          "attempts": 4,
+          "answeredRate": 1,
+          "hitRate": 1,
+          "lenientHitRate": 1,
+          "medianPx": 0.1288858523472619,
+          "p90Px": 0.4405830585861032,
+          "medianLatencyMs": 8368
+        },
+        {
+          "group": "word-12px",
+          "attempts": 3,
+          "answeredRate": 1,
+          "hitRate": 0,
+          "lenientHitRate": 0.3333333333333333,
+          "medianPx": 27.68897466308064,
+          "p90Px": 163.73768250087883,
+          "medianLatencyMs": 7471
+        },
+        {
+          "group": "word-16px",
+          "attempts": 4,
+          "answeredRate": 1,
+          "hitRate": 0.5,
+          "lenientHitRate": 0.5,
+          "medianPx": 24.317228392173774,
+          "p90Px": 179.82047871709167,
+          "medianLatencyMs": 7686
+        },
+        {
+          "group": "word-24px",
+          "attempts": 3,
+          "answeredRate": 1,
+          "hitRate": 0.6666666666666666,
+          "lenientHitRate": 0.6666666666666666,
+          "medianPx": 10.94384831421894,
+          "p90Px": 232.20125289729936,
+          "medianLatencyMs": 7249
+        },
+        {
+          "group": "ALL",
+          "attempts": 41,
+          "answeredRate": 1,
+          "hitRate": 0.8536585365853658,
+          "lenientHitRate": 0.8780487804878049,
+          "medianPx": 1.0377706029598253,
+          "p90Px": 71.70133781178703,
+          "medianLatencyMs": 7529
+        }
+      ],
+      "failures": 0
+    }
+  ]
+}

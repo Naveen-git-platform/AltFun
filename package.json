@@ -1,0 +1,37 @@
+{
+  "name": "altfun",
+  "version": "0.1.0",
+  "private": true,
+  "description": "An AI buddy that lives next to your cursor on Windows: it sees your screen, talks to you, and points at things.",
+  "license": "MIT",
+  "main": "dist/main/index.js",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "start": "npm run build && electron .",
+    "selftest": "npm run build && electron . --selftest",
+    "doctor": "npm run build && electron . --doctor",
+    "keyprobe": "npm run build && electron . --keyprobe",
+    "asktest": "npm run build && electron . --asktest",
+    "pointtest": "npm run build && electron . --pointtest",
+    "voicetest": "npm run build && electron . --voicetest",
+    "displaytest": "npm run build && electron . --displaytest",
+    "realapptest": "npm run build && electron . --realapptest",
+    "pdf": "electron scripts/make-pdf.cjs",
+    "pdf:features": "electron scripts/make-features-pdf.cjs",
+    "check:secrets": "node scripts/check-secrets.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "electron": "^45.5.0",
+    "esbuild": "^0.28.2",
+    "marked": "^18.3.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.0",
+    "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "koffi": "^3.3.8"
+  }
+}

@@ -1,0 +1,1313 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>AltFun - Interview Guide</title>
+<style>
+  @page { size: A4; }
+  :root { --ink:#1b1f27; --muted:#5b6475; --line:#d9dde5; --accent:#2563eb; --soft:#f3f6fb; --warn:#92400e; --warnbg:#fef3c7; --okbg:#e8f6ee; --ok:#166534; }
+  * { box-sizing: border-box; }
+  body { font: 10.5pt/1.5 "Segoe UI", Calibri, Arial, sans-serif; color: var(--ink); margin: 0; }
+  h1 { font-size: 26pt; margin: 0 0 4pt; letter-spacing: -0.5pt; }
+  h2 { font-size: 16pt; margin: 22pt 0 6pt; padding-bottom: 3pt; border-bottom: 2px solid var(--accent); break-after: avoid; }
+  h3 { font-size: 12pt; margin: 14pt 0 4pt; color: var(--accent); break-after: avoid; }
+  h4 { font-size: 10.5pt; margin: 10pt 0 2pt; break-after: avoid; }
+  p { margin: 4pt 0 6pt; }
+  ul, ol { margin: 3pt 0 7pt; padding-left: 18pt; } li { margin: 1.5pt 0; }
+  code { font: 9pt "Cascadia Mono", Consolas, monospace; background: var(--soft); padding: 0 3pt; border-radius: 3pt; }
+  pre { font: 8.6pt/1.4 "Cascadia Mono", Consolas, monospace; background: var(--soft); border: 1px solid var(--line); border-radius: 5pt; padding: 7pt 9pt; white-space: pre-wrap; break-inside: avoid; }
+  pre code { background: none; padding: 0; }
+  table { border-collapse: collapse; width: 100%; margin: 6pt 0 10pt; font-size: 9.4pt; }
+  th, td { border: 1px solid var(--line); padding: 3.5pt 6pt; vertical-align: top; text-align: left; }
+  th { background: var(--soft); }
+  tr { break-inside: avoid; }
+  .cover { min-height: 235mm; display: flex; flex-direction: column; justify-content: center; }
+  .cover .sub { font-size: 14pt; color: var(--muted); margin-bottom: 18pt; }
+  .cover .meta { color: var(--muted); font-size: 10pt; }
+  .part { break-before: page; }
+  .part > h1 { font-size: 22pt; border-bottom: 3px solid var(--accent); padding-bottom: 4pt; }
+  .callout { border-left: 4px solid var(--accent); background: var(--soft); padding: 6pt 10pt; margin: 8pt 0; border-radius: 0 5pt 5pt 0; break-inside: avoid; }
+  .callout.warn { border-color: #d97706; background: var(--warnbg); color: var(--warn); }
+  .callout.ok { border-color: #16a34a; background: var(--okbg); color: var(--ok); }
+  .say { border: 1px dashed var(--accent); border-radius: 5pt; padding: 6pt 10pt; margin: 6pt 0; background: #fbfdff; break-inside: avoid; }
+  .say b:first-child { color: var(--accent); }
+  .qa { break-inside: avoid; margin: 0 0 9pt; }
+  .qa .q { font-weight: 700; } .qa .a { margin: 2pt 0 0 0; }
+  figure { margin: 8pt 0; text-align: center; break-inside: avoid; }
+  figcaption { font-size: 9pt; color: var(--muted); margin-top: 2pt; }
+  svg { max-width: 100%; height: auto; }
+  svg text { font-family: "Segoe UI", Calibri, Arial, sans-serif; }
+  .toc li { margin: 1pt 0; } .toc { columns: 2; column-gap: 24pt; }
+  .small { font-size: 9pt; color: var(--muted); }
+  .journal h1 { display: none; }
+  .journal h2 { font-size: 13pt; border-bottom: 1px solid var(--line); }
+  .journal h3 { font-size: 11.5pt; }
+</style>
+</head>
+<body>
+
+<!-- ============================== COVER ============================== -->
+<section class="cover">
+  <h1>AltFun</h1>
+  <div class="sub">An AI buddy that lives next to your cursor - architecture, build story and interview guide</div>
+  <p class="meta">A Windows desktop app (Electron + TypeScript). Sees your screen, answers out loud, points at what it means.<br/>
+  Runs on Google AI Studio (Gemini) and OpenRouter only.<br/>Built 2026-12-01 using the gstack sprint process (Think, Plan, Build, Review, Test, Ship, Reflect).</p>
+  <div class="callout" style="margin-top:20pt">
+    <b>How to use this guide.</b> <b>Part A</b> explains how the system works. <b>Part B</b> is the real, step-by-step story of how it was built:
+    decisions, reasons, bugs and fixes. <b>Part C</b> has the likely interview questions with answers, a glossary and a numbers cheat sheet.
+    Dashed boxes marked <i>Say it like this</i> are short spoken answers you can reuse.
+  </div>
+  <div class="callout warn"><b>Be honest about what was and wasn't verified.</b> Everything key-free was tested on a real PC, and after a key was added the live doctor passed chat (Gemini and OpenRouter), text-to-speech and speech-to-text. Measured since: pointing on a made-up page 90% hit (not yet on real apps: the free API quota ran out), a real spoken test through the mic (which found a 1.5 s start-up delay), and multi-monitor logic across six layouts (not real hardware). Part A section 11 and the README list exactly what that means. Saying this plainly is a strength in an interview, not a weakness.</div>
+</section>
+
+<section class="part">
+<h2 style="margin-top:0">Contents</h2>
+<ul class="toc">
+  <li>A1 The 60-second pitch</li><li>A2 The problem and the one key idea</li><li>A3 System architecture</li><li>A4 Why four kinds of window</li>
+  <li>A5 One question, end to end</li><li>A6 The pointing protocol and coordinate math</li><li>A7 Provider abstraction and trade-offs</li>
+  <li>A8 The voice pipeline</li><li>A9 Security and privacy model</li><li>A10 Reliability: cancellation and failures</li><li>A11 Testing strategy and the preflight doctor</li>
+  <li>A12 The reverse-engineering method</li><li>A13 Limits and next steps</li>
+  <li>B Build journal (step by step)</li><li>C1 Interview Q&amp;A</li><li>C2 Glossary</li><li>C3 Numbers cheat sheet</li>
+</ul>
+</section>
+
+<!-- ============================== PART A ============================== -->
+<section class="part">
+<h1>Part A - How the system works</h1>
+
+<h2>A1. The 60-second pitch</h2>
+<div class="say"><b>Say it like this: </b>"AltFun is a Windows desktop assistant that lives next to your mouse cursor. You press a hotkey and ask a question out loud. It takes a screenshot of every monitor, sends the screenshot and your question to a vision model, and speaks the answer back. The part I like most is that it can <i>point</i>: the model ends its answer with a tiny coordinate tag, and a blue arrow flies across the screen to the exact button it means. It's built with Electron and TypeScript, it works with either Google Gemini or OpenRouter behind one interface, the API keys never leave the main process, and I added a preflight 'doctor' that proves the microphone, screen capture and overlays work on a given PC before any API key is involved."</div>
+<p><b>The 2-minute version adds:</b> I started by reverse-engineering an open-source macOS app (Clicky) to learn its design, then re-implemented the idea for Windows. The interesting engineering is the pointing protocol and coordinate mapping, the provider abstraction, and the testing approach: unit tests for logic, contract tests for the API adapters against fake servers, and a doctor/selftest for things that only exist on a real desktop.</p>
+
+<h2>A2. The problem and the one key idea</h2>
+<p><b>Problem.</b> When you use unfamiliar software you alt-tab to a chatbot, describe your screen in words, get "click Settings, then Apps, then Default apps", and then hunt for those words on screen. The gap between <i>what the AI knows</i> and <i>where it is on my screen</i> is the pain.</p>
+<p><b>Key idea.</b> Close the gap with a loop: <b>see the screen &rarr; answer &rarr; point at it.</b> Everything else (voice, provider choice) serves that loop.</p>
+<div class="callout"><b>The clever bit:</b> pointing is not a tool call or structured output. The system prompt tells the model to finish with <code>[BOX:ymin,xmin,ymax,xmax:label]</code>, a bounding box normalised to 0-1000. The app strips the tag before speaking, takes the box centre, and for small targets asks the model a second time about a full-resolution close-up of that area. Plain text, so it streams naturally and the spoken text needs no extra processing. I chose this by measuring: pixel coordinates hit 2% of the time, the box 59%, the box plus close-up 90%.</div>
+
+<h2>A3. System architecture</h2>
+<figure>
+<svg viewBox="0 0 760 430" width="760" role="img" aria-label="System architecture">
+  <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#475569"/></marker></defs>
+  <!-- user -->
+  <rect x="10" y="170" width="92" height="64" rx="10" fill="#fff7ed" stroke="#fb923c"/><text x="56" y="198" text-anchor="middle" font-size="13" font-weight="700">User</text><text x="56" y="216" text-anchor="middle" font-size="10.5">hotkey / voice / typing</text>
+  <!-- main -->
+  <rect x="140" y="20" width="400" height="390" rx="12" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.5"/>
+  <text x="340" y="42" text-anchor="middle" font-size="13.5" font-weight="700" fill="#1d4ed8">MAIN PROCESS (Node) - holds the API keys</text>
+  <rect x="160" y="56" width="360" height="62" rx="8" fill="#fff" stroke="#93c5fd"/><text x="340" y="80" text-anchor="middle" font-size="12.5" font-weight="700">Companion (state machine)</text><text x="340" y="99" text-anchor="middle" font-size="10.5">idle - listening - processing - responding</text>
+  <rect x="160" y="130" width="170" height="52" rx="8" fill="#fff" stroke="#93c5fd"/><text x="245" y="152" text-anchor="middle" font-size="12" font-weight="700">capture.ts</text><text x="245" y="168" text-anchor="middle" font-size="10">all displays - JPEG 1280px</text>
+  <rect x="350" y="130" width="170" height="52" rx="8" fill="#fff" stroke="#93c5fd"/><text x="435" y="152" text-anchor="middle" font-size="12" font-weight="700">overlays.ts</text><text x="435" y="168" text-anchor="middle" font-size="10">cursor poll - point commands</text>
+  <rect x="160" y="196" width="360" height="130" rx="8" fill="#fff" stroke="#93c5fd"/><text x="340" y="216" text-anchor="middle" font-size="12" font-weight="700">providers/ (interfaces + adapters)</text>
+  <rect x="172" y="226" width="106" height="40" rx="6" fill="#eef2ff" stroke="#a5b4fc"/><text x="225" y="243" text-anchor="middle" font-size="10.5" font-weight="700">ChatProvider</text><text x="225" y="257" text-anchor="middle" font-size="9.5">Gemini | OpenRouter</text>
+  <rect x="287" y="226" width="106" height="40" rx="6" fill="#eef2ff" stroke="#a5b4fc"/><text x="340" y="243" text-anchor="middle" font-size="10.5" font-weight="700">Transcription</text><text x="340" y="257" text-anchor="middle" font-size="9.5">Gemini (WAV in)</text>
+  <rect x="402" y="226" width="106" height="40" rx="6" fill="#eef2ff" stroke="#a5b4fc"/><text x="455" y="243" text-anchor="middle" font-size="10.5" font-weight="700">Speech (TTS)</text><text x="455" y="257" text-anchor="middle" font-size="9.5">Gemini | Win voice</text>
+  <text x="340" y="292" text-anchor="middle" font-size="10">registry.ts picks the adapter - Companion never names a vendor</text>
+  <text x="340" y="310" text-anchor="middle" font-size="10">sse.ts - httpErrors.ts - providerConfig.ts (pure, tested)</text>
+  <rect x="160" y="340" width="360" height="56" rx="8" fill="#fff" stroke="#93c5fd"/><text x="340" y="362" text-anchor="middle" font-size="12" font-weight="700">doctor/ (preflight) - config.ts - index.ts</text><text x="340" y="379" text-anchor="middle" font-size="10">npm run doctor - panel "Run checks" - selftest</text>
+  <!-- windows -->
+  <rect x="590" y="20" width="160" height="96" rx="10" fill="#f0fdf4" stroke="#22c55e"/><text x="670" y="42" text-anchor="middle" font-size="12.5" font-weight="700">Overlay window(s)</text><text x="670" y="60" text-anchor="middle" font-size="10">one per display</text><text x="670" y="75" text-anchor="middle" font-size="10">transparent, click-through</text><text x="670" y="90" text-anchor="middle" font-size="10">draws the buddy, flies, bubble</text><text x="670" y="105" text-anchor="middle" font-size="10">hidden from screenshots</text>
+  <rect x="590" y="140" width="160" height="80" rx="10" fill="#f0fdf4" stroke="#22c55e"/><text x="670" y="162" text-anchor="middle" font-size="12.5" font-weight="700">Panel window</text><text x="670" y="180" text-anchor="middle" font-size="10">tray dropdown: typing,</text><text x="670" y="195" text-anchor="middle" font-size="10">provider/model, diagnostics</text>
+  <rect x="590" y="244" width="160" height="96" rx="10" fill="#f0fdf4" stroke="#22c55e"/><text x="670" y="266" text-anchor="middle" font-size="12.5" font-weight="700">Engine window (hidden)</text><text x="670" y="284" text-anchor="middle" font-size="10">microphone -&gt; 16 kHz WAV</text><text x="670" y="299" text-anchor="middle" font-size="10">audio playback, Windows voice</text><text x="670" y="314" text-anchor="middle" font-size="10">no network (CSP: none)</text>
+  <!-- cloud -->
+  <rect x="560" y="364" width="190" height="52" rx="10" fill="#faf5ff" stroke="#a855f7"/><text x="655" y="386" text-anchor="middle" font-size="12.5" font-weight="700">Cloud APIs</text><text x="655" y="403" text-anchor="middle" font-size="10">Google AI Studio - OpenRouter</text>
+  <!-- arrows -->
+  <path d="M102 202 H140" stroke="#475569" fill="none" marker-end="url(#ar)"/>
+  <path d="M540 70 H590" stroke="#475569" fill="none" marker-end="url(#ar)" marker-start="url(#ar)"/>
+  <path d="M540 175 H590" stroke="#475569" fill="none" marker-end="url(#ar)" marker-start="url(#ar)"/>
+  <path d="M540 292 H590" stroke="#475569" fill="none" marker-end="url(#ar)" marker-start="url(#ar)"/>
+  <path d="M520 365 H560" stroke="#a855f7" fill="none" marker-end="url(#ar)" marker-start="url(#ar)"/>
+  <text x="565" y="63" font-size="9" fill="#475569">IPC</text><text x="565" y="168" font-size="9" fill="#475569">IPC</text><text x="565" y="285" font-size="9" fill="#475569">IPC</text>
+</svg>
+<figcaption>Figure 1. One trusted main process, three kinds of untrusted-ish windows, one cloud boundary. Arrows are the only data paths.</figcaption>
+</figure>
+<table>
+<tr><th>Piece</th><th>File(s)</th><th>Job</th></tr>
+<tr><td>Companion</td><td><code>main/companion.ts</code></td><td>The state machine and request pipeline. Takes <i>injected</i> dependencies, so tests use fakes and need no desktop.</td></tr>
+<tr><td>Capture</td><td><code>main/capture.ts</code></td><td>Screenshots every display (cursor display first), resized to 1280 px long edge, JPEG quality 80.</td></tr>
+<tr><td>Overlays</td><td><code>main/overlays.ts</code>, <code>renderer/overlay.ts</code></td><td>Transparent click-through window per display; draws the buddy, animates the flight, shows the label.</td></tr>
+<tr><td>Engine</td><td><code>main/engine.ts</code>, <code>renderer/engine.ts</code></td><td>Hidden window that owns the mic and audio output (browser-only APIs).</td></tr>
+<tr><td>Providers</td><td><code>main/providers/**</code></td><td>Interfaces + Gemini/OpenRouter adapters + registry + shared SSE reader and error hints.</td></tr>
+<tr><td>Doctor</td><td><code>main/doctor/**</code></td><td>Preflight checks (framework, desktop, network, live).</td></tr>
+<tr><td>Shared</td><td><code>shared/*</code></td><td>Pure logic used on both sides: tag parser, geometry, prompt, IPC contract, WAV/recording buffer.</td></tr>
+</table>
+
+<h2>A4. Why four kinds of window?</h2>
+<p>This is a favourite interview question because it shows you understand the platform.</p>
+<ul>
+<li><b>Overlay (one per display).</b> A transparent, always-on-top, <i>click-through</i> window so the buddy can float over any app without stealing focus or blocking clicks. Because it is click-through it can't receive mouse events, so the main process polls the real cursor position (~60 Hz) and pushes it in. It is one window <i>per display</i> because a single window can't cleanly span monitors with different DPI scaling.</li>
+<li><b>Panel.</b> A normal small window for typing, settings and diagnostics; auto-hides when it loses focus.</li>
+<li><b>Engine (hidden).</b> The microphone, <code>AudioContext</code>, <code>&lt;audio&gt;</code> and speech synthesis are <i>browser</i> APIs; Node's main process doesn't have them. So a hidden window does that work and talks to main over IPC with plain data. Its Content-Security-Policy is <code>default-src 'none'</code>: no network at all, so a compromise there can't exfiltrate anything.</li>
+<li><b>Main process.</b> The only place with API keys and the network. Everything privileged is here.</li>
+</ul>
+<div class="say"><b>Say it like this: </b>"Electron gives you a trusted Node process and sandboxed web pages. I put every secret and every network call in the trusted side, and made each window do exactly one job with no more privilege than it needs."</div>
+
+<h2>A5. One question, end to end</h2>
+<figure>
+<svg viewBox="0 0 760 232" width="760" role="img" aria-label="State machine">
+  <defs><marker id="ar2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#475569"/></marker></defs>
+  <g font-size="12" font-weight="700" text-anchor="middle">
+    <rect x="20" y="86" width="110" height="46" rx="23" fill="#f1f5f9" stroke="#64748b"/><text x="75" y="114">idle</text>
+    <rect x="215" y="86" width="120" height="46" rx="23" fill="#dcfce7" stroke="#22c55e"/><text x="275" y="114">listening</text>
+    <rect x="420" y="86" width="130" height="46" rx="23" fill="#fef9c3" stroke="#eab308"/><text x="485" y="114">processing</text>
+    <rect x="625" y="86" width="115" height="46" rx="23" fill="#dbeafe" stroke="#3b82f6"/><text x="682" y="114">responding</text>
+  </g>
+  <path d="M130 109 H215" stroke="#475569" fill="none" marker-end="url(#ar2)"/><text x="172" y="100" font-size="9.5" text-anchor="middle">hotkey</text>
+  <path d="M335 109 H420" stroke="#475569" fill="none" marker-end="url(#ar2)"/><text x="378" y="100" font-size="9.5" text-anchor="middle">hotkey again</text>
+  <path d="M550 109 H625" stroke="#475569" fill="none" marker-end="url(#ar2)"/><text x="588" y="100" font-size="9.5" text-anchor="middle">audio starts</text>
+  <path d="M682 132 C682 190 75 190 75 132" stroke="#475569" fill="none" marker-end="url(#ar2)"/><text x="380" y="186" font-size="9.5" text-anchor="middle">speech ends / error / nothing to say</text>
+  <path d="M50 86 C50 -2 470 -2 470 86" stroke="#94a3b8" fill="none" stroke-dasharray="4 3"/>
+  <text x="260" y="14" font-size="9.5" text-anchor="middle" fill="#64748b">a typed question goes straight to processing</text>
+  <path d="M510 86 C510 48 700 48 700 86" stroke="#ef4444" fill="none" stroke-dasharray="4 3"/>
+  <text x="640" y="42" font-size="9.5" text-anchor="middle" fill="#b91c1c">any NEW input aborts the old request</text>
+</svg>
+<figcaption>Figure 2. The state machine. The red dashed rule is the most important invariant: the newest input always wins.</figcaption>
+</figure>
+<ol>
+<li><b>Hold <code>Alt</code></b> (alone, for about 0.35 s) &rarr; <code>Companion.beginPushToTalk()</code>; the engine starts recording 16 kHz mono audio in 100 ms frames. <b>Release</b> sends it. A double-tap starts <i>hands-free</i> recording and the next double-tap sends it. Another key pressed with Alt (Alt+Tab) means it was a shortcut, so nothing happens.</li>
+<li><b>Second press</b> &rarr; the engine stops and builds a WAV tagged with its <i>session id</i>; main also takes the screenshot <i>right now</i>, in parallel with transcription, so it shows what you were looking at while speaking. Silent or &lt; 0.4 s clips are dropped locally (no API call), and a clip whose session id is not the one main is waiting for is ignored.</li>
+<li><b>Transcribe</b> &rarr; <code>TranscriptionProvider</code> (Gemini) turns the WAV into text. A typed question skips steps 1-3.</li>
+<li><b>Capture</b> (done at step 2 for voice; at once for typing) &rarr; every display as a JPEG, cursor display first, each labelled with its pixel size and "primary focus" or "secondary screen".</li>
+<li><b>Ask</b> &rarr; <code>ChatProvider.streamChat</code> sends the system prompt, the last 10 exchanges as plain text, the current screenshots and the question; text streams back.</li>
+<li><b>Parse</b> &rarr; <code>parsePointTag</code> splits the reply into spoken text and an optional <code>(x, y, label, screen)</code>.</li>
+<li><b>Point</b> &rarr; coordinates are mapped from screenshot pixels to display coordinates and the overlay on that display flies the buddy there.</li>
+<li><b>Speak</b> &rarr; <code>SpeechProvider</code> makes audio (Gemini TTS) and the engine plays it; if TTS fails, the Windows voice speaks instead.</li>
+<li><b>Remember</b> &rarr; the exchange is stored <i>with the tag stripped</i> (old coordinates would mislead later turns), capped at 10.</li>
+</ol>
+
+<h2>A5b. Circle something and ask</h2>
+<p>A second feature built on the same pieces: hold <code>Alt+Space</code>, circle something on screen with the mouse, release, and a small pop-up next to it shows the answer (an explanation, a fix, or a reply you can paste). Optionally speak a question while you circle.</p>
+<ol>
+<li><b>Hold</b> &rarr; the Companion starts a <i>cursor trail</i> (the overlay draws it as a glowing line) and grabs the screen <i>once</i>, at full resolution, into memory. If a speech key exists it also starts recording the optional spoken question.</li>
+<li><b>Release</b> &rarr; <code>selectionFromTrail</code> takes the bounding box of the path (any shape works), adds a small margin, enforces a readable minimum and keeps it on screen; a tap with no real circle falls back to a default area around the cursor.</li>
+<li><b>Cut out</b> &rarr; <code>cropBitmap</code> copies those pixels into a new buffer, which is encoded to a JPEG in memory.</li>
+<li><b>Ask</b> &rarr; <i>only the cutout</i> (never the whole screen) goes to the chat model with a prompt that says what the image is; the question is the transcript, or "Help me with what I circled".</li>
+<li><b>Show</b> &rarr; the pop-up opens next to the circled area (never on top of it) as soon as the cutout exists, then the text streams in. <b>Copy</b> puts main's copy of the answer on the clipboard; Esc or Close dismisses it and forgets the text.</li>
+<li><b>Discard</b> &rarr; in a <code>finally</code> block the cutout is zeroed whether the call succeeded, failed or was abandoned.</li>
+</ol>
+<div class="callout"><b>Two engineering problems worth telling:</b> (1) <code>Alt+Space</code> is Windows' system-menu shortcut. A tiny low-level keyboard hook swallows <i>only Space while Alt is held</i>. (2) That hook hid Space from Windows' own key table, so my key reader never saw the chord and Alt alone started hold-to-talk instead. A real end-to-end test caught it, and the hook now reports the Space it swallowed.</div>
+
+<h2>A6. The pointing protocol and the coordinate math</h2>
+<h3>The contract</h3>
+<pre><code>reply:  "click the save button, it's in the top left. [POINT:640,360:save button]"
+forms:  [BOX:ymin,xmin,ymax,xmax:label]   [BOX:...:label:screen2]   [POINT:none]
+older: [POINT:x,y:label]   (pixels; still accepted, never refined)
+rule:   the tag must be the very last thing in the reply (trailing whitespace allowed)</code></pre>
+<p>Only integers are accepted (no negatives or decimals; a box must be right-way-up and within 0-1000), a tag in the middle of a reply is ignored, and a missing or malformed tag simply means "don't point" while the text is still spoken. All of that is unit tested.</p>
+<h3>Why the model's numbers can be trusted at all</h3>
+<p>Each screenshot is followed by a text label saying <i>"image dimensions: 1280x720 pixels"</i>, and the prompt says "use those dimensions as the coordinate space; (0,0) is the top-left". So the model and the app agree on the coordinate space <i>by construction</i>, regardless of the real monitor size.</p>
+<figure>
+<svg viewBox="0 0 760 250" width="760" role="img" aria-label="Coordinate mapping">
+  <defs><marker id="ar3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#475569"/></marker></defs>
+  <rect x="20" y="40" width="256" height="144" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.5"/>
+  <text x="148" y="28" text-anchor="middle" font-size="11.5" font-weight="700">Screenshot the model sees: 1280 x 720 px</text>
+  <circle cx="148" cy="112" r="5" fill="#dc2626"/><text x="158" y="106" font-size="10.5" fill="#dc2626">model says (640, 360)</text>
+  <rect x="440" y="30" width="300" height="168.75" fill="#f0fdf4" stroke="#22c55e" stroke-width="1.5"/>
+  <text x="590" y="20" text-anchor="middle" font-size="11.5" font-weight="700">Real display: 1920 x 1080 (device-independent px)</text>
+  <circle cx="590" cy="114" r="5" fill="#dc2626"/><text x="600" y="108" font-size="10.5" fill="#dc2626">buddy lands at (960, 540)</text>
+  <path d="M290 112 H430" stroke="#475569" fill="none" marker-end="url(#ar3)"/>
+  <text x="360" y="104" text-anchor="middle" font-size="10.5">x * 1920/1280</text><text x="360" y="130" text-anchor="middle" font-size="10.5">y * 1080/720</text>
+  <text x="20" y="222" font-size="10.5">1) clamp to the image  2) scale each axis by (display / screenshot)  3) top-left origin on both sides, so on Windows there is NO Y flip</text>
+  <text x="20" y="240" font-size="10.5">(Clicky on macOS must flip Y because AppKit's origin is bottom-left.)  Overlay window = display bounds, so display-local coords are used directly.</text>
+</svg>
+<figcaption>Figure 3. Worked example, matching a unit test: (640, 360) in a 1280x720 screenshot is (960, 540) on a 1920x1080 display.</figcaption>
+</figure>
+<h3>The flight</h3>
+<p>A quadratic bezier from the buddy to the target. Duration = <code>clamp(distance / 800 px/s, 0.6 s, 1.4 s)</code>; the control point is the midpoint lifted by <code>min(distance x 0.2, 80 px)</code> so it arcs; the triangle rotates along the tangent and swells up to 1.3x mid-flight; on arrival a label types out character by character, holds 3 s, fades, and the buddy flies home (moving the mouse during the return cancels it).</p>
+
+<h2>A7. Provider abstraction and trade-offs</h2>
+<figure>
+<svg viewBox="0 0 760 190" width="760" role="img" aria-label="Provider abstraction">
+  <rect x="270" y="10" width="220" height="44" rx="8" fill="#eff6ff" stroke="#3b82f6"/><text x="380" y="30" text-anchor="middle" font-size="12.5" font-weight="700">Companion</text><text x="380" y="46" text-anchor="middle" font-size="10">knows only the three interfaces</text>
+  <g font-size="11" font-weight="700" text-anchor="middle">
+  <rect x="30" y="86" width="200" height="34" rx="6" fill="#eef2ff" stroke="#a5b4fc"/><text x="130" y="108">ChatProvider</text>
+  <rect x="280" y="86" width="200" height="34" rx="6" fill="#eef2ff" stroke="#a5b4fc"/><text x="380" y="108">TranscriptionProvider</text>
+  <rect x="530" y="86" width="200" height="34" rx="6" fill="#eef2ff" stroke="#a5b4fc"/><text x="630" y="108">SpeechProvider</text></g>
+  <g font-size="10.5" text-anchor="middle">
+  <rect x="20" y="148" width="105" height="30" rx="6" fill="#faf5ff" stroke="#a855f7"/><text x="72" y="167">Gemini chat</text>
+  <rect x="135" y="148" width="105" height="30" rx="6" fill="#faf5ff" stroke="#a855f7"/><text x="187" y="167">OpenRouter chat</text>
+  <rect x="328" y="148" width="105" height="30" rx="6" fill="#faf5ff" stroke="#a855f7"/><text x="380" y="167">Gemini STT</text>
+  <rect x="578" y="148" width="105" height="30" rx="6" fill="#faf5ff" stroke="#a855f7"/><text x="630" y="167">Gemini TTS</text></g>
+  <g stroke="#475569" fill="none"><path d="M380 54 V70 M130 70 H630 M130 70 V86 M380 70 V86 M630 70 V86"/><path d="M130 120 V134 M72 134 H187 M72 134 V148 M187 134 V148"/><path d="M380 120 V148"/><path d="M630 120 V148"/></g>
+</svg>
+<figcaption>Figure 4. Dependency inversion: the app depends on roles; <code>registry.ts</code> is the only file that names vendors.</figcaption>
+</figure>
+<table>
+<tr><th>Decision</th><th>Choice</th><th>Why / trade-off</th></tr>
+<tr><td>Chat backend</td><td>Gemini <i>or</i> OpenRouter (switchable)</td><td>The user has exactly those two keys. OpenRouter adds many models; Gemini keeps one key for the whole voice loop.</td></tr>
+<tr><td>Speech-to-text</td><td>Record, then transcribe (Gemini)</td><td>Simpler than streaming (no websocket/token juggling, one vendor). Costs ~1 s latency. Accepted.</td></tr>
+<tr><td>Text-to-speech</td><td>Gemini TTS, Windows voice fallback</td><td>A reply in a worse voice beats silence, so TTS failure never fails the answer.</td></tr>
+<tr><td>Gemini API style</td><td>Switch: <code>interactions</code> (default) / <code>generateContent</code></td><td>Google's docs moved to a new API; I could not confirm which a given key accepts, so both exist behind one class. A 40-line hedge against a confusing 404.</td></tr>
+<tr><td>OpenRouter default model</td><td>None; user chooses from the public catalog</td><td>The catalog changes constantly; a stale default fails confusingly. The catalog endpoint needs no key, so it can be listed before setup.</td></tr>
+<tr><td>History</td><td>Last 10 exchanges, <b>text only</b>; images on the current turn only</td><td>Re-sending old screenshots would multiply payload and cost. Tags stripped so stale coordinates can't mislead.</td></tr>
+<tr><td>Keys</td><td>Environment only, main process only, header not URL</td><td>Never persisted, never in a renderer, can't leak through a URL, a log or an error message (tested).</td></tr>
+</table>
+
+<h2>A8. The voice pipeline</h2>
+<ul>
+<li><b>Capture:</b> <code>getUserMedia</code> &rarr; <code>AudioContext</code> at 16 kHz &rarr; an <code>AudioWorklet</code> that batches 128-sample blocks into 1,600-sample (100 ms) PCM16 frames and an RMS level for the waveform.</li>
+<li><b>Guards (pure, in <code>shared/recording.ts</code>):</b> under 0.4 s = accidental tap; no frame above RMS 0.006 = silence; hard cap at 60 s (about 1.9 MB, far under Gemini's 20 MB inline limit even after base64's x4/3). Dropped locally &rarr; zero API cost.</li>
+<li><b>Transport:</b> a 44-byte RIFF header + little-endian samples (written with <code>DataView</code> so it is endian/alignment safe) &rarr; base64 &rarr; Gemini.</li>
+<li><b>Hallucinated silence:</b> models sometimes answer "[silence]" instead of nothing. <code>cleanTranscript</code> maps that to an empty transcript, but a real sentence that merely starts with "silence" survives (this exact case was a bug I caught with a test).</li>
+<li><b>Playback:</b> Gemini returns WAV, which a browser <code>&lt;audio&gt;</code> plays natively; raw PCM is wrapped in a header first.</li>
+</ul>
+
+<h2>A9. Security and privacy model</h2>
+<table>
+<tr><th>Threat</th><th>Defence</th></tr>
+<tr><td>API key leaks</td><td>Keys only in the main process; env only; never written to settings; sent in a header (not the URL); redacted from doctor output; tests assert keys never appear in errors or logs.</td></tr>
+<tr><td>A window is compromised or buggy</td><td><code>contextIsolation</code> + <code>sandbox</code> on every window; the preload exposes only <code>send/invoke/on</code> and rejects any channel not on an allow-list; the engine window's CSP forbids all network.</td></tr>
+<tr><td>Malicious/garbled IPC input</td><td>Main validates everything from a window: provider must be a known id; model id must match <code>vendor/name[:variant]</code> and be &le; 200 chars.</td></tr>
+<tr><td>The model sees the app itself</td><td>All our windows use content protection (<code>WDA_EXCLUDEFROMCAPTURE</code>), proven by a control-group test in the doctor.</td></tr>
+<tr><td>Privacy of the screen</td><td>Screenshots are sent only to the provider the user selected, only when they ask a question. Nothing is stored to disk.</td></tr>
+<tr><td>Self-test changing real settings</td><td>The selftest runs against a temporary settings folder.</td></tr>
+<tr><td>Circled screenshots piling up on disk or in memory</td><td>Screenshots and cutouts are memory-only and <b>never written to a file</b>. One holder class zeroes every buffer it owns as soon as the answer is produced, fails or is cancelled, with a safety timer if a flow is abandoned. A test reads the source of every screenshot module and fails if it can write a file. Honest limit: JavaScript strings (the base64 sent to the provider) can only be released for garbage collection, not overwritten, and Chromium's own image memory is out of reach.</td></tr>
+<tr><td>Only what you circled is shared</td><td>The model receives just the cutout, not the screen, and circled questions are not added to the remembered conversation.</td></tr>
+<tr><td>A system-wide keyboard hook</td><td>Used only for Alt+Space: it swallows Space while Alt is held and nothing else, stores and forwards nothing, is removed on Pause or quit, and can be avoided entirely by choosing another key.</td></tr>
+</table>
+
+<h2>A10. Reliability: cancellation and failures</h2>
+<p><b>The invariant:</b> only the newest request may speak, point or change state. Each request owns an <code>AbortController</code>; starting a new one aborts the old one, stops speech, cancels recording. After every <code>await</code> the code checks <code>signal.aborted</code> before acting. A unit test holds the first request open, sends a second, then releases the first with a "STALE ANSWER" and proves it is never spoken or pointed.</p>
+<table>
+<tr><th>Failure</th><th>What happens</th></tr>
+<tr><td>No / wrong key</td><td>Typed <code>ProviderConfigurationError</code> with the variable name; doctor warns before first use.</td></tr>
+<tr><td>HTTP 401/402/403/404/429/5xx</td><td>One-line message with status and a specific hint (wrong key, no credit, wrong model/API style, rate limit).</td></tr>
+<tr><td>Stream breaks / provider error mid-stream</td><td>Error surfaced in the panel; state returns to idle.</td></tr>
+<tr><td>Safety block or empty answer</td><td>Reported as an error rather than silently saying nothing.</td></tr>
+<tr><td>TTS fails</td><td>Windows system voice speaks the reply.</td></tr>
+<tr><td>Bad / missing point tag; out-of-range coordinate</td><td>No pointing; or the coordinate is clamped to the image.</td></tr>
+<tr><td>Overlay page still loading when told to act</td><td>State is replayed the moment the page finishes loading (a real bug, see Part B).</td></tr>
+<tr><td>A late audio clip from a recording the user abandoned</td><td>Every recording has a session id; only the clip of the session main still waits for is accepted, so a stale clip can't hijack a newer question or cancel a newer recording (found by independent review; 5 tests).</td></tr>
+<tr><td>Cancel arrives while the microphone is still opening</td><td>Each resource is stored the moment it exists and "cancelled?" is re-checked after every await, so the mic is always released.</td></tr>
+<tr><td>Stalled network</td><td>Every provider call has a deadline (chat 120 s, speech-to-text/text-to-speech 45 s) combined with the user's abort signal.</td></tr>
+<tr><td>Model returns nothing, or only a point tag</td><td>An empty reply is an error the user sees; a tag-only reply points but adds no empty turn to history (providers reject empty parts).</td></tr>
+<tr><td>Display layout changes mid-flight</td><td>The pinned-display state is reset and rebuilds are debounced; point commands are numbered so a stale "finished" can't clear a newer one.</td></tr>
+</table>
+
+<h2>A11. Testing strategy and the preflight doctor</h2>
+<table>
+<tr><th>Layer</th><th>How</th><th>Proves</th><th>Does not prove</th></tr>
+<tr><td>Pure logic</td><td>unit tests (tag parser, geometry, WAV, recording buffer, config, SSE reader, transcript cleaner)</td><td>Our math and parsing</td><td>Anything about live services</td></tr>
+<tr><td>State machine</td><td>Companion with fake providers/overlays/engine</td><td>Ordering, cancellation, history cap, fallbacks</td><td>Real devices</td></tr>
+<tr><td>Provider adapters</td><td>Contract tests against local fake HTTP servers shaped like the docs</td><td>Our requests/streams match the <i>documented</i> shape</td><td>That the live service agrees with its docs</td></tr>
+<tr><td>Real desktop</td><td><code>selftest</code> + <code>doctor</code></td><td>Capture, overlays, mic, playback, hotkey, network on <i>this PC</i></td><td>Model coordinate accuracy</td></tr>
+<tr><td>Live APIs</td><td><code>doctor --live [--spend]</code></td><td>Keys valid, model IDs real, a full chat and voice round trip</td><td>(this is the only live proof; needs keys)</td></tr>
+</table>
+<div class="callout ok"><b>Result at hand-off:</b> all automated tests pass; typecheck clean; the doctor on the dev PC: 11 passed, 3 warnings (the three missing keys), 0 failed; selftest passed including the panel driving real IPC against OpenRouter's live public catalog (8 free, 327 paid vision models).</div>
+<h3>The doctor's design rules</h3>
+<ul>
+<li><b>A check you have never seen fail is not evidence.</b> I proved the audio-playback check can fail with a negative control, and found that my first version could not (Part B, bug D).</li>
+<li><b>Control groups.</b> The "our windows are hidden from capture" test also shows an <i>unprotected</i> window and confirms it <i>is</i> captured; otherwise "didn't see it" could mean the test is broken.</li>
+<li><b>Warn vs fail.</b> Missing keys are warnings (expected before setup); a broken tool is a failure; only failures change the exit code.</li>
+<li><b>A broken check never stops the run:</b> a throw is a FAIL, a hang is a FAIL after a timeout.</li>
+</ul>
+
+<h2>A12. The reverse-engineering method</h2>
+<p>The source app (Clicky, macOS) is open source, so the right tool was <b>reading its source</b>, not a binary decompiler. The second repo supplied to me (a copy of "REA", a binary reverse-engineering toolkit) says in its own instructions to skip it for full-source projects, so I used only its <b>discipline</b>: tag every claim <i>observed</i> (read in source, with file and line), <i>inferred</i> (my reasoning, plausible), or <i>unknown</i>. Nothing was run, because Clicky is macOS-only, so the findings are source-derived, not runtime-observed.</p>
+<p><b>What was learned:</b> pointing is a text protocol, not a tool call; the coordinate space is defined by labelled image dimensions; the whole proxy server exists only to hide API keys (and has no caller authentication, so I kept keys in the main process instead); images are sent only on the current turn; one file (<code>ElementLocationDetector</code>) is dead code upstream.</p>
+
+<h2>A13. Limits and next steps</h2>
+<ul>
+<li>Hold-to-talk needs key <i>state</i>, which Electron's global shortcut does not give, so a small poller reads Windows' <code>GetAsyncKeyState</code> through <code>koffi</code>. Limits: the laptop <code>Fn</code> key is invisible to Windows, so "Fn+Alt" is just Alt; and polling can observe keys but not swallow them, so a lone Alt is "masked" with a harmless injected key to stop Windows opening a menu.</li>
+<li>Live runs confirmed the API calls work (Part B, Phase 8), and one default model (<code>gemini-3.8-flash</code>) was overloaded that day, so the default was changed after measuring.</li>
+<li>Pointing accuracy was measured on a made-up page (90% hit, 1 px median, Part B Phase 11) but not yet on real apps, and small words in paragraphs are still weak. A pointing reply takes about 7 s because it is two model calls.</li>
+<li>Push-to-talk starts recording about 1.5 s after the key press (found by the spoken test, not fixed): words said immediately are lost. Fix options are listed in Part B, Phase 11c.</li>
+<li>Multi-monitor and mixed-DPI layouts are tested as logic across six layouts (that found a real display-pairing bug) but never on real hardware: only a single 125% display was available. <code>npm run displaytest</code> is the hardware check for later.</li>
+<li>Overlays can't draw over exclusive-fullscreen games. No auto-update.</li>
+</ul>
+</section>
+
+<!-- ============================== PART B ============================== -->
+<section class="part">
+<h1>Part B - How it was built, step by step</h1>
+<p>This is the build journal as recorded while working, lightly formatted. It follows gstack's sprint: <b>Think &rarr; Plan &rarr; Build &rarr; Review &rarr; Test &rarr; Ship &rarr; Reflect</b>. The point for an interview: it shows <i>decisions with reasons</i>, <i>bugs found and how</i>, and honesty about what is unverified.</p>
+<div class="journal">
+<h1>AltFun build journal</h1>
+<p>This is the raw record of how AltFun was built: what we did, why, how, what happened, and every bug and its fix.
+It is the source material for the interview PDF. We follow gstack&#39;s sprint
+(<strong>Think → Plan → Build → Review → Test → Ship → Reflect</strong>) as a <em>process</em>; gstack itself is not installed.</p>
+<p>Ground rules set by the user: no git push / branches / PRs; only Google AI Studio (Gemini) and OpenRouter keys are
+available; the tools must be proven to work <strong>before</strong> any API key is supplied.</p>
+<hr>
+<h2>Phase 0 - Prehistory (earlier turns, same session)</h2>
+<table>
+<thead>
+<tr>
+<th>Step</th>
+<th>What</th>
+<th>How</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>0.1</td>
+<td>Clone the two reference repos</td>
+<td><code>git clone --depth 1</code> into a scratch dir</td>
+<td><code>farzaa/clicky</code> (macOS app, MIT) and <code>Naveen-git-platform/reverse</code> (a copy of REA, a binary reverse-engineering MCP)</td>
+</tr>
+<tr>
+<td>0.2</td>
+<td>Choose the method</td>
+<td>REA&#39;s own skill says: for a complete source repository, use normal tools, not REA</td>
+<td>Read clicky&#39;s source directly; borrowed REA&#39;s <em>evidence discipline</em> (observed / inferred / unknown) instead of its tooling</td>
+</tr>
+<tr>
+<td>0.3</td>
+<td>Read clicky end to end</td>
+<td>Worker, <code>CompanionManager</code>, capture, <code>ClaudeAPI</code>, AssemblyAI, ElevenLabs, overlay</td>
+<td>Findings in <code>REVERSE_ENGINEERING.md</code>: pointing is a text protocol, coordinate space is declared by image labels, keys hide behind a proxy</td>
+</tr>
+<tr>
+<td>0.4</td>
+<td>Build &quot;Wisp&quot;, a Windows port</td>
+<td>Electron + TypeScript, esbuild, vitest</td>
+<td>30 unit tests, typecheck clean</td>
+</tr>
+<tr>
+<td>0.5</td>
+<td>Smoke test on a real desktop</td>
+<td><code>electron . --selftest</code></td>
+<td>Found and fixed <strong>bug A</strong> (see bug log)</td>
+</tr>
+</tbody></table>
+<h2>Phase 1 - THINK (gstack <code>/office-hours</code> style)</h2>
+<p><strong>Who is it for, and what&#39;s the pain?</strong> Someone learning or using unfamiliar software who today alt-tabs to a chatbot,
+describes their screen in words, and then hunts for the button the chatbot named. The pain is the <em>translation gap</em>
+between &quot;what the AI knows&quot; and &quot;where it is on my screen&quot;.</p>
+<p><strong>Narrowest wedge.</strong> Not &quot;an AI assistant&quot;. One loop: <em>see my screen → answer → point at the thing</em>. If pointing works,
+everything else is optional.</p>
+<p><strong>Premises we challenged</strong></p>
+<ol>
+<li><em>&quot;We need the best model.&quot;</em> We don&#39;t: we have only two providers, so the product must be <strong>provider-agnostic</strong>, and
+quality is a config choice (Gemini for everything, or OpenRouter for chat).</li>
+<li><em>&quot;Voice needs streaming speech-to-text.&quot;</em> Not necessarily. Record-then-transcribe is simpler, uses one provider,
+and costs ~1 s of extra latency. We accept that.</li>
+<li><em>&quot;A proxy server is needed to protect keys.&quot;</em> For a single-user desktop app, keys can live only in the main process;
+renderers never see them. A proxy only matters when distributing the app.</li>
+<li><em>&quot;If unit tests pass, it works.&quot;</em> False for a desktop app: capture, overlays, mic and hotkeys only exist on a real
+desktop. So we add a <strong>preflight doctor</strong> that exercises them (and works before any key exists).</li>
+</ol>
+<p><strong>Constraint that shaped the design:</strong> the user has no Anthropic/AssemblyAI/ElevenLabs keys.</p>
+<h2>Phase 2 - PLAN (gstack <code>/plan-eng-review</code> style)</h2>
+<h3>Data flow</h3>
+<pre><code>hotkey ─► [engine window] record mic (16 kHz PCM) ─► WAV
+              │
+              ▼ (bytes over IPC)
+        [main] TranscriptionProvider (Gemini) ─► text
+              │
+        capture all displays ─► JPEG(s) ─┐
+              ▼                          │
+        ChatProvider (Gemini | OpenRouter) streams reply text
+              │
+        parse trailing [POINT:x,y:label:screenN]
+          ├──► map screenshot px → display coords ─► [overlay] fly + label
+          └──► SpeechProvider (Gemini TTS) ─► WAV ─► [engine] plays it
+                 (TTS fails? the engine uses the Windows voice)
+</code></pre>
+<h3>State machine</h3>
+<p><code>idle → listening → processing → responding → idle</code>. Any new input aborts the in-flight request (AbortController),
+stops speech, and cancels recording (&quot;the user talking over the buddy always wins&quot;).</p>
+<h3>Failure modes we designed for</h3>
+<table>
+<thead>
+<tr>
+<th>Failure</th>
+<th>Handling</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>No key / wrong key</td>
+<td>Provider throws a typed configuration error; panel shows it; doctor reports it before use</td>
+</tr>
+<tr>
+<td>Provider returns an HTTP error / mid-stream error event</td>
+<td>Surfaced to the panel, state returns to idle</td>
+</tr>
+<tr>
+<td>TTS fails</td>
+<td>Fall back to the Windows system voice (a reply in a worse voice beats silence)</td>
+</tr>
+<tr>
+<td>Model emits no tag / malformed tag</td>
+<td>Treated as &quot;don&#39;t point&quot;; text is still spoken</td>
+</tr>
+<tr>
+<td>Model gives out-of-range coordinates</td>
+<td>Clamped to the screenshot before scaling</td>
+</tr>
+<tr>
+<td>User speaks again mid-answer</td>
+<td>Abort request + stop audio + new request</td>
+</tr>
+<tr>
+<td>Silent / empty recording</td>
+<td>No request sent</td>
+</tr>
+<tr>
+<td>Overlay page not loaded yet</td>
+<td>State is replayed on load (bug A)</td>
+</tr>
+</tbody></table>
+<h3>Test matrix</h3>
+<table>
+<thead>
+<tr>
+<th>Layer</th>
+<th>How</th>
+<th>Proves</th>
+<th>Does <strong>not</strong> prove</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Pure logic (tag parser, geometry, WAV)</td>
+<td>unit tests</td>
+<td>correctness of our math/parsing</td>
+<td>anything about live services</td>
+</tr>
+<tr>
+<td>Provider adapters</td>
+<td>contract tests against local fake servers shaped like the docs</td>
+<td>our requests/streams match the <em>documented</em> shape</td>
+<td>the live service really behaves that way</td>
+</tr>
+<tr>
+<td>Desktop reality</td>
+<td><code>selftest</code> (capture, overlay, flight) + <code>doctor</code></td>
+<td>the OS-level tools work on this PC</td>
+<td>accuracy of the model&#39;s coordinates</td>
+</tr>
+<tr>
+<td>Live APIs</td>
+<td><code>doctor --live [--spend]</code> (needs keys)</td>
+<td>model IDs and API style are accepted</td>
+<td>- (this is the only live proof)</td>
+</tr>
+</tbody></table>
+<h3>Security notes</h3>
+<p>Keys only in the main process; renderers get no secrets. <code>contextIsolation</code> + <code>sandbox</code> on every window; the preload
+exposes only an allow-listed set of IPC channels; each page has a strict CSP; our windows are excluded from screen
+capture so the model never sees the buddy.</p>
+<h2>Phase 3 - BUILD</h2>
+<p><em>(entries are appended below as each slice is built)</em></p>
+<h3>Slice 0 - Baseline</h3>
+<p><strong>What:</strong> moved the working Wisp code into <code>AultFun</code> as <strong>AltFun</strong>. <strong>How:</strong> <code>tar</code> copy excluding <code>node_modules</code>, <code>dist</code>, <code>.git</code>
+(the user asked for no git), rename in <code>package.json</code>, <code>npm install</code>. <strong>Result:</strong> 46 packages installed; the original 30 tests,
+typecheck, build and selftest were green before any change (the control group for everything that follows).</p>
+<h3>Slice 1 - Provider interfaces (+ record-then-transcribe flow)</h3>
+<p><strong>Why:</strong> the user has only Gemini and OpenRouter. The app talked directly to Anthropic/AssemblyAI/ElevenLabs, so the first job is a
+seam: <code>Companion</code> must depend on <em>roles</em> (chat, transcription, speech), not vendors.</p>
+<p><strong>What changed</strong></p>
+<ul>
+<li><code>providers/types.ts</code>: <code>ChatProvider</code>, <code>TranscriptionProvider</code>, <code>SpeechProvider</code>, typed errors (<code>ProviderConfigurationError</code> = can&#39;t run; <code>ProviderRequestError</code> = provider said no).</li>
+<li><code>providers/registry.ts</code>: the <em>only</em> file that knows which adapter fills each role (stand-ins that fail loudly until adapters exist).</li>
+<li><code>providerConfig.ts</code> (pure): precedence = panel choice &gt; environment &gt; default; keys come from the environment <strong>only</strong> and are never written to disk; invalid enum values fall back to defaults.</li>
+<li><code>companion.ts</code>: now takes injected dependencies (providers, overlay port, engine port, screen capture function, settings saver) so it can be tested with fakes and no desktop.</li>
+<li><code>shared/recording.ts</code> + <code>renderer/engine.ts</code>: speech-to-text changed from a live websocket to <strong>record → WAV → send to main → transcribe</strong>. Silence/too-short/over-cap handling is in a pure <code>RecordingBuffer</code>.</li>
+<li>Deleted: Anthropic client, AssemblyAI token/websocket code, ElevenLabs client, proxy mode, <code>transcriptAssembler</code> (and their tests - they tested code that no longer exists; the SSE reader tests were ported, not dropped).</li>
+</ul>
+<p><strong>Decision - why I pulled the recording rewrite forward from &quot;slice 4&quot;:</strong> the old listening flow needed an AssemblyAI token; leaving it would have
+meant a half-working app between slices. Doing the engine rewrite now keeps every slice runnable. (The plan said slice 4; reality said now.)</p>
+<p><strong>Decision - engine window has no network:</strong> its CSP is now <code>default-src &#39;none&#39;</code> (it only records/plays and talks to main). Keys never cross into it.</p>
+<p><strong>Tests added (31 new, 61 total):</strong> WAV header + little-endian bytes + empty file; silence/short/loud-among-silence/length-cap; SSE reader (split mid-word, CRLF, comments, multibyte char split across chunks, no trailing newline, <code>[DONE]</code>); config precedence/aliases/blank/invalid/never-reads-keys-from-persisted; dotenv parser;
+Companion with fake providers (system prompt + labelled dimensions, tag stripping, point mapping, <code>:screenN</code> + clamping, no point for <code>none</code>, fallback voice, history cap of 10, error → idle, <strong>stale reply from an aborted request is never spoken or pointed</strong>, voice flow, silent clip sends nothing, empty transcript sends nothing, stray recording ignored, STT failure, engine error).</p>
+<p><strong>Bug found by the tests (bug B):</strong> <code>Companion</code> handed its <em>live</em> <code>history</code> array to the provider. Later turns mutate that array, so a provider (or a slow aborted request) could see history change under it. Three tests failed. <strong>Fix:</strong> pass a snapshot (<code>[...this.history]</code>). Real hardening, not just a test artefact.</p>
+<p><strong>Result:</strong> typecheck clean, 61/61 tests, build clean, selftest green (capture 1280x720, overlay flight lands exactly on target).</p>
+<h3>Slice 2 - Gemini chat adapter (<code>providers/gemini/chat.ts</code>)</h3>
+<p><strong>What:</strong> vision chat that streams text. Two wire formats behind one class, chosen by <code>GEMINI_API_STYLE</code>:
+the new <strong>Interactions API</strong> (<code>POST /v1beta/interactions</code>, <code>system_instruction</code>, <code>input</code> items, <code>step.delta</code> SSE events) and the older <strong>generateContent</strong> style
+(<code>:streamGenerateContent?alt=sse</code>, <code>systemInstruction</code>, role-tagged <code>contents</code>).
+<strong>Why two:</strong> the only source for the new API was documentation read second-hand by a subagent; I could not confirm which style the user&#39;s key accepts. A config switch costs ~40 lines; guessing wrong would cost a confusing 404 later.
+<strong>Decisions</strong></p>
+<ul>
+<li><strong>The key goes in the <code>x-goog-api-key</code> header, never the URL</strong>, so it can&#39;t leak via logs, error text or proxies (a test asserts the URL has no key and that error messages don&#39;t contain it).</li>
+<li><strong>History is folded into one text block for the Interactions style</strong> because the docs show no role-tagged history I could rely on; generateContent uses proper <code>user</code>/<code>model</code> turns.</li>
+<li><strong>Only <code>delta.type === &quot;text&quot;</code> is accumulated</strong> - thought summaries, status and usage events are ignored; a <code>completed</code> event with a non-completed status is an error.</li>
+<li>Safety blocks (<code>blockReason</code>, <code>finishReason: SAFETY</code>) become errors instead of a silently empty answer; <code>MAX_TOKENS</code> <em>with</em> text is not an error.</li>
+<li><code>providers/httpErrors.ts</code> maps 400/401/403/402/404/429/5xx to a one-line hint (&quot;check GEMINI_API_KEY&quot;, &quot;model ID or API style isn&#39;t available to this key&quot;).
+<strong>Unverified at the time:</strong> whether the Interactions API wants <code>stream:true</code> in the body or <code>?alt=sse</code> (docs showed both); we send the body flag. Resolved live in Phase 8: the body flag works.</li>
+</ul>
+<h3>Slice 3 - OpenRouter chat + catalog (<code>providers/openrouter/</code>)</h3>
+<p><strong>What:</strong> OpenAI-compatible streaming chat with Bearer auth; images as <code>image_url</code> data URLs (content parts allowed for the user role only, so the system prompt stays a plain string).
+<strong>Public catalog:</strong> <code>GET /models?input_modalities=image</code> needs <strong>no key</strong>, so we can list vision-capable models before the user has any account. <code>parseVisionModels</code> filters on <code>architecture.input_modalities</code>, sorts free first then by name.
+<strong>Decisions</strong></p>
+<ul>
+<li><strong>No default OpenRouter model.</strong> The catalog changes constantly; a stale default fails confusingly. The provider reports &quot;choose a vision model&quot; and the doctor/panel list real options.</li>
+<li><code>:free</code> suffix marks free models, but price <code>-1</code> (router sentinel) must <strong>not</strong> be read as free - tested.</li>
+<li>Ignore <code>: OPENROUTER PROCESSING</code> keep-alive comment lines (the shared SSE reader drops them) and the usage-only chunk before <code>[DONE]</code>; mid-stream <code>error</code> chunks and <code>finish_reason: &quot;error&quot;</code> raise errors.</li>
+</ul>
+<h3>Slice 4 - Gemini speech-to-text (<code>providers/gemini/transcribe.ts</code>)</h3>
+<p><strong>What:</strong> the WAV from the engine is base64-inlined with an audio part and a &quot;transcribe exactly, output nothing if no speech&quot; prompt. Both API styles. 14 MB pre-upload guard (inline limit is 20 MB total and base64 adds a third).
+<strong>Why record-then-transcribe instead of streaming:</strong> one provider, simpler, ~1 s extra latency, no websocket/token machinery in the renderer. A deliberate trade.
+<strong>Bug found by a test (bug C):</strong> <code>cleanTranscript</code> exists because models sometimes answer &quot;[silence]&quot; instead of nothing, and that must not be sent to the chat model as a question. My first regex treated <em>any</em> sentence beginning with &quot;silence&quot; as no-speech, so &quot;silence is golden, why is that&quot; became an empty transcript. <strong>Fix:</strong> two anchored patterns - a bracketed note that mentions a non-speech word, or those words as the <em>entire</em> reply. The test that caught it was written specifically to try to break the cleaner.</p>
+<h3>Slice 5 - Gemini text-to-speech (<code>providers/gemini/speech.ts</code>, <code>audio.ts</code>)</h3>
+<p><strong>What:</strong> TTS request per docs (<code>response_format: audio</code>, <code>speech_config: voice</code>), returns <strong>WAV</strong>, which a browser <code>&lt;audio&gt;</code> plays natively. If the service returns raw PCM16 (older style/streaming), <code>ensurePlayableWav</code> wraps it in a header at the sample rate parsed from the mime type (default 24 kHz), using <code>DataView</code> so it&#39;s endian- and alignment-safe.
+<strong>Failure policy:</strong> TTS errors never break a reply. <code>synthesize</code> returns <code>null</code> (logging a short, secret-free reason) and the engine speaks with the Windows voice - <em>a reply in a worse voice beats silence</em>. An abort, however, is re-thrown so cancellation isn&#39;t mistaken for failure (tested).
+<strong>Registry decision:</strong> chat is switchable; STT and TTS are Gemini-only (OpenRouter offers nothing we rely on, and one vendor for the whole voice loop means one key). Consequence to document: with OpenRouter chat and no Gemini key, voice input is unavailable but typing works.</p>
+<p><strong>Tests (slices 2-5): 58 new, 119 total</strong> (fake local HTTP servers shaped like the docs; they prove <em>our code matches the documented shape</em>, not that the live service behaves that way).
+Covered: request bodies for both styles; key-in-header; chunked/split SSE; thought/usage events ignored; in-stream errors; safety blocks; HTTP 401/402/403/404/429/5xx with hints; key never in errors or logs; abort doesn&#39;t hang; missing key/model; vision filtering and sorting; the router&#39;s <code>-1</code> price; no-auth catalog fetch; WAV pass-through and PCM wrapping; base64 round trip; silence phrases vs real sentences; oversized clip refused before upload.
+<strong>Test mistakes (not code bugs), reported honestly:</strong> two of my own expectations were wrong (counting <code>image_url</code> twice because the substring appears in <code>&quot;type&quot;:&quot;image_url&quot;</code> <em>and</em> the key; and expecting the wrong alphabetical order, &quot;Auto Router&quot; &lt; &quot;B Paid&quot;). I fixed the tests, not the code, and re-derived each expectation first.</p>
+<h3>Slice 6 - Preflight doctor (<code>npm run doctor</code>) - &quot;do the tools work BEFORE any key?&quot;</h3>
+<p><strong>Why:</strong> a desktop app can pass every unit test and still not work, because capture, overlays, the microphone, audio output and hotkeys only exist on a real desktop. The user also wanted proof the tools work <em>before</em> spending effort on API keys. So the doctor splits checks by what they need:</p>
+<table>
+<thead>
+<tr>
+<th>Group</th>
+<th>Needs a key?</th>
+<th>Checks</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>config</td>
+<td>no</td>
+<td>which keys are set (warn, not fail, when absent - expected before setup), selected provider/model</td>
+</tr>
+<tr>
+<td>network</td>
+<td>no</td>
+<td>DNS+TLS reach to <code>generativelanguage.googleapis.com</code> and <code>openrouter.ai</code> (any HTTP reply counts); <strong>OpenRouter&#39;s public catalog</strong> (a real functional test of the OpenRouter integration with no key)</td>
+</tr>
+<tr>
+<td>desktop</td>
+<td>no</td>
+<td>screen capture; <strong>our windows hidden from capture</strong> (control-group test); overlay per display; hotkey registrable; mic access; <strong>real recording worklet</strong> runs; audio plays without a click; Windows voice installed and speaking</td>
+</tr>
+<tr>
+<td>live (<code>--live</code>)</td>
+<td>yes, read-only</td>
+<td>Gemini <code>GET /v1beta/models</code> (key valid + which of our model IDs exist); OpenRouter <code>GET /key</code>; chosen OpenRouter model accepts images</td>
+</tr>
+<tr>
+<td>spend (<code>--live --spend</code>)</td>
+<td>yes, a few tokens</td>
+<td>one real streamed chat call with a tiny image; <strong>TTS -&gt; STT round trip</strong> (speak &quot;testing one two three&quot;, transcribe it back)</td>
+</tr>
+</tbody></table>
+<p><strong>Design decisions</strong></p>
+<ul>
+<li>Framework (<code>doctor/framework.ts</code>) is Electron-free so its behaviour is unit tested: a thrown error becomes a FAIL and the run continues; a hang becomes a FAIL after a timeout; warnings don&#39;t change the exit code, failures do; secrets are redacted from every line.</li>
+<li><strong>The capture-exclusion test has a control group.</strong> It shows a magenta square with capture-exclusion ON (must not be in the screenshot), then OFF (must be). Without the control, &quot;didn&#39;t see it&quot; could just mean the test is broken.</li>
+<li>The same checks power the panel&#39;s <strong>Run checks</strong> button (the subset safe inside the running app).</li>
+</ul>
+<p><strong>What the real run on this PC showed (no API keys): 11 passed, 3 warnings (the three missing keys), 0 failed.</strong>
+Live facts learned for free: Google&#39;s API host is reachable (HTTP 404 at the root, which still proves routing/TLS); OpenRouter is reachable and its <strong>public catalog returned 335 vision-capable models, 8 free</strong> - so our catalog parser was validated against the <em>real</em> service, not just a fake. Mic: 3 input devices, 7 frames of 1,600 samples (the real worklet works under the real CSP); 8 Windows voices.</p>
+<p><strong>Bug D - a check that could not fail (found by a negative control).</strong> I suspected spoken replies might break because Chromium blocks audio with no user click, so I wrote a playback check. To prove the check <em>could</em> detect that problem, I forced the engine window to <code>autoplayPolicy: &quot;user-gesture-required&quot;</code> and re-ran: <strong>it still passed.</strong> Cause: I had called <code>executeJavaScript(script, true)</code>, whose second argument <em>simulates a user gesture</em>, so the page was always allowed to play. <strong>Fix:</strong> pass <code>false</code>. Re-run: negative control now <strong>FAILS</strong> with <code>NotAllowedError: play() can only be initiated by a user gesture</code>; normal config <strong>PASSES</strong>. Lesson for the interview: <em>a check you&#39;ve never seen fail is not evidence.</em>
+<strong>Corrected hypothesis (reported, not hidden):</strong> with the check fixed, removing my explicit <code>autoplayPolicy</code> setting changes nothing because <strong>Electron already defaults to allowing autoplay</strong>. So the setting is not a bug fix; it stays only as an explicit, doctor-verified statement of intent, and the code comment was corrected to say so.</p>
+<p><strong>Tests added (20; 139 total):</strong> pass/warn/fail/skip bookkeeping and ordering; crash -&gt; FAIL and continue; hang -&gt; timeout FAIL; exit code rules; report format (fix shown only for warn/fail); redaction (and ignoring very short strings); CLI flag parsing; reachability on any HTTP status vs nothing listening; catalog pass/empty/invalid; missing keys are warnings and values never printed; Gemini key refused / models listed / a model missing from the list; OpenRouter 401 / valid (label deliberately never printed because it is derived from the key) / model must be vision-capable; <code>--spend</code> chat success vs empty stream; voice round trip pass/fail/mismatch; provider exception -&gt; FAIL.</p>
+<h3>Slice 7 - Provider settings in the panel</h3>
+<p><strong>What:</strong> a chat-provider dropdown (Gemini / OpenRouter) and, for OpenRouter, a model dropdown filled from the public catalog (Free group first). Choices persist; <strong>API keys never do</strong> (tested).
+<strong>Security decision:</strong> anything arriving from a window over IPC is untrusted, so main validates it: provider must be a known id; model must look like <code>vendor/name[:variant]</code> and be &lt;= 200 chars. Unknown input is ignored.
+<strong>Runtime swap:</strong> <code>Companion.setChatProvider</code> replaces only the chat backend; a request already in flight finishes on the old one.
+<strong>Self-test extended:</strong> it now drives the <em>real</em> panel page - switches to OpenRouter (main fetches the live public catalog), reads the dropdown back from the DOM (<strong>Free: 8, Paid: 327</strong>), presses &quot;Run checks&quot; and reads the rows - and takes a screenshot. It runs against a temporary settings folder so it can never change the user&#39;s real settings.
+<strong>Small correction made after seeing the output:</strong> &quot;OpenRouter chosen model supports images&quot; showed FAIL when no model was chosen yet. Setup not being finished is a to-do (WARN), not a broken tool (FAIL), so it is now a warning; a <em>chosen</em> non-vision model is still a FAIL.</p>
+<h2>Phase 4 - REVIEW (gstack <code>/review</code> style: an independent reader, not the author)</h2>
+<p><strong>How:</strong> after the slices passed their own tests, I handed the code (not my conclusions) to a separate read-only reviewer agent and asked for bugs that tests tend to miss: races and cancellation ordering, IPC trust boundaries, secret leakage, resource leaks, stuck states, multi-monitor math, swallowed errors, and <strong>tests that could not fail</strong>. It returned 15 findings, ranked. I did not take them on trust: for each I re-read the code and reasoned through the failing scenario before fixing.</p>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Severity</th>
+<th>Finding (verified)</th>
+<th>Fix</th>
+<th>Proof</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>1</td>
+<td>high</td>
+<td><strong>Microphone stays on</strong> if stop/cancel arrives while <code>getUserMedia</code> is still pending (resources were stored only after the awaits)</td>
+<td>store each resource the instant it exists; re-check &quot;cancelled?&quot; after every await</td>
+<td>code-reviewed; the pending-start race needs a real mic to trigger, so it is not unit tested</td>
+</tr>
+<tr>
+<td>2</td>
+<td>med-high</td>
+<td><strong>Buddy pinned forever</strong> if the display layout changes while it is pointing (the window that would report &quot;finished&quot; no longer exists)</td>
+<td>reset pinned state on rebuild; debounce the rebuild (Windows fires display events in bursts)</td>
+<td>selftest</td>
+</tr>
+<tr>
+<td>3</td>
+<td>medium</td>
+<td><strong>A late clip from an abandoned recording</strong> could hijack a question the user typed meanwhile, or cancel a newer recording</td>
+<td>each recording has a <strong>session id</strong>; only the clip of the session we still wait for is accepted</td>
+<td>5 new tests; <strong>negative control: with the check removed, 5 of them fail</strong></td>
+</tr>
+<tr>
+<td>4</td>
+<td>medium</td>
+<td><strong>A tag-only or empty reply</strong> put an empty assistant turn into history, replayed for 10 turns (many providers reject empty parts)</td>
+<td>skip empty turns; an empty model reply is now an error the user sees</td>
+<td>2 new tests</td>
+</tr>
+<tr>
+<td>5</td>
+<td>med-low</td>
+<td><strong>Fallback voice could speak twice</strong>, and a stale &quot;speech ended&quot; event could finish the <em>current</em> reply early</td>
+<td>fallback runs once; each utterance only reports its own events</td>
+<td>code-reviewed (needs a real speech engine to exercise)</td>
+</tr>
+<tr>
+<td>6</td>
+<td>med-low</td>
+<td>Pointing on two displays in quick succession left a stale flight and let the buddy be hidden mid-flight</td>
+<td>point commands are numbered; only the newest &quot;finished&quot; counts; the older overlay is told to cancel</td>
+<td>selftest (single display only); the multi-display path is reasoned, not run</td>
+</tr>
+<tr>
+<td>7</td>
+<td>low-med</td>
+<td><code>start()</code> errors were swallowed (invisible process holding the single-instance lock); a bad hotkey <strong>throws</strong>; a taken hotkey was only logged</td>
+<td>catch and exit; try/catch the register; show the problem in the panel</td>
+<td>code; the doctor&#39;s hotkey check</td>
+</tr>
+<tr>
+<td>8</td>
+<td>low-med</td>
+<td>For voice, the screenshot was taken <strong>after</strong> transcription, so it could show a different screen than the one being discussed</td>
+<td>capture when the user presses stop, in parallel with transcription</td>
+<td>1 new test + negative control</td>
+</tr>
+<tr>
+<td>9</td>
+<td>low-med</td>
+<td>TTS audio that wasn&#39;t WAV was always treated as raw PCM (an mp3 would play as static, with no fallback)</td>
+<td>wrap only real raw PCM; pass other containers through with their own mime type</td>
+<td>2 new tests</td>
+</tr>
+<tr>
+<td>10</td>
+<td>low</td>
+<td>After dropping an unmatched display, labels said &quot;screen 2 of 3&quot; but the images were at index 0 and 1, so <code>:screen2</code> could point at the wrong monitor</td>
+<td>match displays to sources first, then number</td>
+<td>code-reviewed (needs a mismatch on real hardware)</td>
+</tr>
+<tr>
+<td>11</td>
+<td>low</td>
+<td>A pending fade-out timer ignored a later &quot;always show&quot; toggle</td>
+<td>clear it</td>
+<td>2 new tests (fake timers)</td>
+</tr>
+<tr>
+<td>12</td>
+<td>low</td>
+<td>No network timeouts; SSE body not cancelled on early exit</td>
+<td>per-call deadlines (chat 120 s, STT/TTS 45 s) combined with the caller&#39;s abort; cancel the reader</td>
+<td>4 new tests incl. a stalled server</td>
+</tr>
+<tr>
+<td>13</td>
+<td>low</td>
+<td>Silent paths gave no feedback; a <strong>malformed point tag was read aloud</strong> by TTS</td>
+<td>notices for a silent clip or empty transcript; any <code>[POINT:...]</code> fragment is stripped from speech even when it is not valid enough to point at</td>
+<td>4 new tests</td>
+</tr>
+<tr>
+<td>14</td>
+<td>low</td>
+<td>IPC hardening: panel-only actions weren&#39;t sender-checked; no length cap; recording payload unvalidated; settings write could throw; errors shown without redaction</td>
+<td>accept panel actions only from the panel window; cap question at 4,000 chars; validate the clip payload; best-effort settings write; redact panel errors</td>
+<td>validator tests; the selftest drives the real panel through the sender check</td>
+</tr>
+<tr>
+<td>15</td>
+<td>-</td>
+<td><strong>Vacuous tests:</strong> the &quot;key never leaks&quot; tests used servers that never echo the key, so they could not fail; abort tests accepted <em>any</em> rejection; an &quot;interrupts speech&quot; test never started speech; the voice round-trip regex matched &quot;one&quot; inside &quot;someone&quot;</td>
+<td><strong>Redaction is now real</strong> (a server that echoes the key gets it scrubbed) and the tests make the server echo it; abort tests require <code>AbortError</code>; the speech test starts speech first; whole-word match, 2 words minimum</td>
+<td><strong>negative control: with redaction removed, the echo test fails</strong></td>
+</tr>
+</tbody></table>
+<p><strong>Deliberately not done (reported, not hidden):</strong> an acknowledgement/watchdog for IPC to the hidden engine window (a lost &quot;stop&quot; or &quot;speak&quot; message could leave the app in &quot;processing&quot; until the next input; the user can always interrupt by pressing the hotkey or typing). Cost and complexity outweighed a rare failure; it is listed as a next step. A truncated stream returning partial text as success is also left as is.</p>
+<h2>Phase 5 - TEST (what ran, and what each result means)</h2>
+<table>
+<thead>
+<tr>
+<th>Gate</th>
+<th>Result</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>tsc --noEmit</code></td>
+<td>clean</td>
+<td>types consistent across main, preload, renderers, tests</td>
+</tr>
+<tr>
+<td><code>vitest run</code></td>
+<td><strong>172 / 172</strong></td>
+<td>logic, state machine, adapters (vs fake servers), doctor framework</td>
+</tr>
+<tr>
+<td>negative controls</td>
+<td>the new race, redaction and capture tests <strong>fail when the fix is removed</strong></td>
+<td>the tests can detect their bug</td>
+</tr>
+<tr>
+<td><code>npm run build</code></td>
+<td>clean</td>
+<td>all bundles build</td>
+</tr>
+<tr>
+<td><code>npm run selftest</code></td>
+<td>pass</td>
+<td>real desktop: capture 1280x720, overlay flight lands exactly on target, the panel driven through real IPC against OpenRouter&#39;s live public catalog (8 free / 327 paid)</td>
+</tr>
+<tr>
+<td><code>npm run doctor</code> (no keys)</td>
+<td>11 passed, 3 warnings (missing keys), 0 failed</td>
+<td>the tools work on this PC</td>
+</tr>
+<tr>
+<td><code>doctor --live --spend</code></td>
+<td>run later with real keys: see Phase 8</td>
+<td>the live proof</td>
+</tr>
+</tbody></table>
+<h2>Phase 6 - SHIP (without push or PR, as instructed)</h2>
+<p>Nothing is pushed, no branches or PRs were created, and no git history exists. &quot;Shipping&quot; here means: the evidence above; docs audited against behaviour (README, <code>.env.example</code>, REVERSE_ENGINEERING, this journal); one-command checks for the user (<code>npm run doctor</code>, then <code>npm run doctor -- --live --spend</code> after adding keys); and this PDF. Because there is no git, the journal is the only record of change between slices.</p>
+<h2>Phase 7 - REFLECT (gstack <code>/retro</code> style)</h2>
+<p><strong>What went well:</strong> small slices each ended green; ports and fakes made the state machine testable without a desktop; the doctor found real facts for free (OpenRouter&#39;s catalog parsed against the live service); an independent reviewer found races my own tests never would; negative controls exposed checks that could not fail.</p>
+<p><strong>What went wrong, honestly:</strong></p>
+<ul>
+<li>Bug D: I shipped a check that was <em>incapable of failing</em> until a negative control showed it; and my explanation of why it mattered (an autoplay bug) turned out to be wrong, because Electron already allows autoplay.</li>
+<li>Several shell and escaping slips while editing (heredocs with quotes failing; a regex whose backslashes were silently eaten by a JavaScript template string, caught only because the new tests failed).</li>
+<li>Two tests of mine had wrong expectations, and a set of &quot;no key leak&quot; tests could not fail; the review caught the latter.</li>
+<li>The reviewer found real concurrency bugs (stale clip, mic leak) that unit tests did not cover: tests prove what you thought of; review finds what you didn&#39;t.</li>
+</ul>
+<p><strong>Still unverified (at the time of the review; the API calls were verified live afterwards, see Phase 8):</strong> real speech through the mic; multi-monitor and mixed-DPI hardware; pointing accuracy on real UIs; the microphone-start race and the speech-engine fallback paths are reviewed but not exercised automatically.</p>
+<p><strong>Next:</strong> add a key and run <code>doctor --live --spend</code>; measure pointing accuracy (and try normalized 0-1000 coordinates for Gemini); an IPC watchdog for the engine window; real hold-to-talk.</p>
+<h2>Appendix - Bug log</h2>
+<table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Where found</th>
+<th>Bug</th>
+<th>Found by</th>
+<th>Fix</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>A</td>
+<td>earlier turn, selftest</td>
+<td>Overlay page dropped messages sent before it finished loading, so the buddy never appeared</td>
+<td>real-desktop selftest (DOM inspection showed the point command never arrived)</td>
+<td>replay current state on load; queue point commands until ready</td>
+</tr>
+<tr>
+<td>B</td>
+<td>slice 1</td>
+<td>Companion handed its live history array to providers</td>
+<td>3 failing tests</td>
+<td>pass a snapshot</td>
+</tr>
+<tr>
+<td>C</td>
+<td>slice 4</td>
+<td>Silence-phrase cleaner treated &quot;silence is golden...&quot; as no speech</td>
+<td>a test written to break it</td>
+<td>two anchored patterns</td>
+</tr>
+<tr>
+<td>D</td>
+<td>slice 6</td>
+<td>Playback check could never fail (<code>executeJavaScript(..., true)</code> simulates a click)</td>
+<td>negative control</td>
+<td>pass <code>false</code>; the control now fails, normal passes</td>
+</tr>
+<tr>
+<td>E</td>
+<td>review 3</td>
+<td>Stale recording clip hijacked newer requests or cancelled a newer recording</td>
+<td>independent review</td>
+<td>session ids</td>
+</tr>
+<tr>
+<td>F</td>
+<td>review 1</td>
+<td>Microphone left open if cancelled during start-up</td>
+<td>independent review</td>
+<td>re-check after each await</td>
+</tr>
+<tr>
+<td>G</td>
+<td>review 13</td>
+<td>Malformed point tag was read aloud</td>
+<td>independent review</td>
+<td>strip stray tags from speech</td>
+</tr>
+<tr>
+<td>H</td>
+<td>review 15</td>
+<td>&quot;Key never leaks&quot; tests could not fail (and the code did not actually scrub an echoed key)</td>
+<td>independent review</td>
+<td>real redaction + an echoing test server</td>
+</tr>
+<tr>
+<td>J</td>
+<td>live run (Phase 8)</td>
+<td>Voice round-trip check only recognised spelled-out numbers; the real transcriber wrote &quot;Testing 1 2 3.&quot;</td>
+<td>the first live run with real keys</td>
+<td>accept digits 1/2/3 as the probe numbers; test added</td>
+</tr>
+<tr>
+<td>M</td>
+<td>Phase 11, multi-monitor tests</td>
+<td>A display whose capture was missing was paired with ANOTHER display&#39;s screenshot (position fallback applied to sources that had ids)</td>
+<td>a test describing a missing capture</td>
+<td>fallback only for empty ids; negative control confirms</td>
+</tr>
+<tr>
+<td>N</td>
+<td>Phase 11, real-app dry run</td>
+<td>Real apps would have sent personal content (Notepad&#39;s open tabs, Settings&#39; account name, the Windows user name in path bars)</td>
+<td>a local-only dry run that prints every control name</td>
+<td>different default apps, sample files under C:\Users\Public, Explorer opt-in</td>
+</tr>
+<tr>
+<td>O</td>
+<td>Phase 11</td>
+<td><code>--offset 60</code> (space instead of =) was silently ignored, so a &quot;short control run&quot; became a full run that burned API quota</td>
+<td>the run taking far too long</td>
+<td>killed it; documented the <code>--flag=value</code> form</td>
+</tr>
+<tr>
+<td>P</td>
+<td>Phase 11, voice test</td>
+<td>Hands-free was ended with a single tap, but it is a double-tap toggle by design; the test reported a failure that was the test&#39;s</td>
+<td>reading the gesture code against the log</td>
+<td>test uses a double-tap</td>
+</tr>
+<tr>
+<td>Q</td>
+<td>Phase 11, voice test</td>
+<td><strong>OPEN:</strong> push-to-talk records nothing for the first 1.1-2.6 s after the key press (median about 1.5 s); words spoken then are lost</td>
+<td>the spoken test, then a no-speech timing run</td>
+<td>not fixed: options listed in Phase 11c</td>
+</tr>
+<tr>
+<td>R</td>
+<td>Phase 11c, doctor</td>
+<td>The doctor&#39;s recording check counted frames over a fixed window from connection, so a slow microphone start made a working microphone look broken (flaky &#39;FAIL&#39;)</td>
+<td>intermittent failures, then reading the check against the voice-test timings</td>
+<td>wait for first audio, report the delay (warn above 1.5 s), count the rate over the next second</td>
+</tr>
+<tr>
+<td>I</td>
+<td>during the fixes</td>
+<td>Backslashes in a regex vanished when generated from a JS template string, silently breaking tag stripping</td>
+<td>the new tests failed</td>
+<td>rewrote the regex by hand</td>
+</tr>
+</tbody></table>
+<h2>Phase 8 - LIVE VERIFICATION (after the user added real API keys)</h2>
+<p>The user put a Gemini key and an OpenRouter key in <code>.env</code>. I only checked that the values were present (lengths, never the values) and ran the doctor, whose output is redacted. Nothing secret was printed or stored anywhere else.</p>
+<p><strong>First run: <code>npm run doctor -- --live --spend</code> -&gt; 17 passed, 1 failed, 1 skipped.</strong></p>
+<table>
+<thead>
+<tr>
+<th>Check</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Gemini key + model availability</td>
+<td>key accepted; the chat, speech-to-text and text-to-speech model IDs from the docs are <strong>all in the real model list (65 models)</strong></td>
+</tr>
+<tr>
+<td>OpenRouter key</td>
+<td>accepted (free tier)</td>
+</tr>
+<tr>
+<td>Real voice round trip</td>
+<td>Gemini TTS produced audio, Gemini transcription heard <strong>&quot;testing one two three&quot;</strong> back (70 KiB of audio, 6.8 s)</td>
+</tr>
+<tr>
+<td>Real chat call, <code>gemini-3.8-flash</code></td>
+<td><strong>failed: timed out after 40 s</strong></td>
+</tr>
+</tbody></table>
+<p><strong>Diagnosing the failure (without guessing).</strong> The doctor&#39;s message (&quot;aborted due to timeout&quot;) didn&#39;t say why, so I wrote a throwaway probe (kept out of the project) that sends the same request several ways and prints status and timing, never the key:</p>
+<ul>
+<li><code>gemini-3.8-flash</code> answered <strong>HTTP 503: &quot;currently experiencing high demand&quot;</strong> for both API styles (interactions and generateContent), and the streaming variant simply hung. So the cause was <strong>Google capacity on that one model</strong>, not our code and not the API style.</li>
+<li>The other listed models answered normally with the exact event sequence the adapter expects (<code>interaction.created</code>, <code>status_update</code>, <code>step.start</code> of type <code>thought</code>, <code>step.delta</code>...). That <strong>settled the Phase-2 open question: <code>stream: true</code> in the body is correct.</strong> Thought deltas carry a <code>signature</code>, not text, and the adapter correctly ignores them.</li>
+</ul>
+<p><strong>Choosing a model by measurement, not by the docs&#39; ordering</strong> (same real chat call through the real provider code):</p>
+<table>
+<thead>
+<tr>
+<th>Model</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>gemini-3.8-flash</code></td>
+<td>overloaded (503) / timeout</td>
+</tr>
+<tr>
+<td><code>gemini-3.6-flash</code></td>
+<td>works, <strong>about 20 s</strong></td>
+</tr>
+<tr>
+<td><code>gemini-3.5-flash-lite</code></td>
+<td>works, <strong>about 3.7 s</strong></td>
+</tr>
+</tbody></table>
+<p>For a voice assistant, latency decides, so the <strong>default chat model is now <code>gemini-3.5-flash-lite</code></strong> (still overridable with <code>GEMINI_CHAT_MODEL</code>). Nothing else changed in the code; all 172 tests still pass.</p>
+<p><strong>OpenRouter chat, live.</strong> With <code>CHAT_PROVIDER=openrouter</code> and the free vision model <code>openrouter/free</code> (taken from the live catalog): key accepted, model confirmed image-capable, <strong>real streamed reply in about 2 s</strong>.</p>
+<p><strong>Final live result with the new default:</strong> every check green except one intentional skip (OpenRouter model check when Gemini is selected). Gemini chat, Gemini speech-out and speech-in, and OpenRouter chat are all proven against the real services.</p>
+<p><strong>One more live finding (bug J - a check that was too strict).</strong> On a later run the voice round trip came back as a <em>warning</em>: the real transcriber wrote <strong>&quot;Testing 1 2 3.&quot;</strong> with digits, and my match only knew the spelled-out words. The service was right and my check was wrong, so I fixed the check (digits 1/2/3 count as one/two/three, other digits don&#39;t) and added a test, rather than loosening the match to anything vaguely similar. Real-world output differs from what you imagine when you write the assertion.</p>
+<p><strong>What this still does NOT prove:</strong> that speech through the microphone works end to end in real use; that the model&#39;s pointing coordinates are <em>accurate</em> (the live chat call used a blank 64x64 image, so it proves the plumbing, not the vision quality); and multi-monitor behaviour. Those need real use; pointing accuracy in particular needs a measured experiment on real screenshots.</p>
+<p><strong>Lessons worth saying in an interview</strong></p>
+<ol>
+<li><em>Read the failure before blaming the code.</em> Probing with the exact request showed a vendor capacity problem; changing our adapter would have been the wrong fix.</li>
+<li><em>Choose defaults by measurement.</em> The &quot;newest, flagship&quot; model was the slowest or unavailable; the &quot;lite&quot; model was five times faster.</li>
+<li><em>A staged test ladder pays off:</em> free read-only checks first (key valid, models listed), then a few tokens (voice round trip), so the one real failure was isolated immediately.</li>
+</ol>
+<h2>Phase 9 - Hold-to-talk, hands-free and Pause (a feature request after the first live run)</h2>
+<p><strong>The request (user, after trying the app):</strong> &quot;instead of Ctrl+Alt+W I want Fn+Alt on my laptop: hold to talk, release to stop; double-tap the hotkey for hands-free on/off; and a Pause button in the interface so we don&#39;t need it when not required.&quot;</p>
+<p><strong>THINK - what is actually possible?</strong></p>
+<ol>
+<li><em>Hold-to-talk needs key <strong>state</strong> (down and up).</em> Electron&#39;s <code>globalShortcut</code> only fires on key-down (this was the &quot;toggle, not hold&quot; limit written down in Phase 0). So the app needs another way to read the keyboard.</li>
+<li><em>The laptop <code>Fn</code> key is handled by the keyboard firmware and almost never reaches Windows.</em> So &quot;Fn+Alt&quot; almost certainly arrives as plain <strong>Alt</strong>. I cannot promise Fn is visible, so I built a probe (<code>npm run keyprobe</code>) that prints every key Windows reports, and made the hold keys configurable (<code>ALTFUN_HOLD_KEYS</code>, default <code>Alt</code>). I did <strong>not</strong> pretend Fn would work.</li>
+<li><em>Alt alone is a dangerous trigger.</em> Alt is the menu key and part of Alt+Tab, Alt+F4, Alt+letter. Two problems and two answers:<ul>
+<li>Triggering on any Alt press would start recording on every shortcut. <strong>Answer:</strong> only a <em>clean</em> hold counts: Alt held <strong>alone for 0.35 s</strong>. If any other key or mouse button appears while Alt is down, the whole gesture is abandoned (and a recording already started is discarded).</li>
+<li>Releasing a lone Alt makes Windows highlight the menu bar. <strong>Answer (the AutoHotkey trick):</strong> after Alt has been alone for 40 ms, inject one harmless &quot;unassigned&quot; key press (VK 0xE8). Windows then sees &quot;a key happened in between&quot; and does not open the menu. Waiting 40 ms means a quick Alt+Tab is never touched.</li>
+</ul>
+</li>
+</ol>
+<p><strong>PLAN - design</strong></p>
+<ul>
+<li><code>keys/virtualKeys.ts</code> (pure): turn &quot;Alt&quot;, &quot;Ctrl+Alt&quot;, &quot;Alt+F9&quot;, &quot;vk:0x5A&quot; into key codes, accepting left/right variants.</li>
+<li><code>keys/gestures.ts</code> (pure): a state machine fed <code>{chordDown, otherKeyDown}</code> samples with an injected clock; emits <code>hold-start</code>, <code>hold-end</code>, <code>hold-cancel</code>, <code>double-tap</code>. Tap = under 300 ms; hold = 350 ms; double-tap = two taps within 450 ms.</li>
+<li><code>keys/keyboard.ts</code>: reads <code>GetAsyncKeyState</code> through <strong>koffi</strong> (prebuilt native bridge, no compiler), polls every 15 ms (one read per chord key while idle; a full key scan only while the chord is down), and falls back cleanly if koffi can&#39;t load.</li>
+<li>Companion: <code>beginPushToTalk / endPushToTalk / cancelPushToTalk / toggleHandsFree / setPaused</code>. A recording remembers <em>how it started</em> (&quot;hold&quot; or &quot;hands-free&quot;) so releasing a key can only end a <strong>hold</strong> recording, never a hands-free one.</li>
+<li>Pause: aborts everything in flight, cancels any recording, hides the buddy, <strong>stops the keyboard poller entirely</strong>, ignores typed questions with a notice, and is remembered across restarts. Panel button + tray menu item; the panel dims its controls and shows a banner.</li>
+<li>The old <code>Ctrl+Alt+W</code> is now only a fallback, registered <strong>only if</strong> the keyboard reader fails to start.</li>
+</ul>
+<p><strong>BUILD and TEST</strong></p>
+<ul>
+<li>55 new tests (228 total): chord parsing and bad input; every gesture rule (hold, too-short, Alt+Tab, other key mid-hold, mouse click, double tap, three taps, tap-then-hold, a long-ish press that is neither); the controller with a fake keyboard and fake clock (left/right Alt, mask exactly once per press, never masked for Ctrl+Shift, multi-key chords, <code>stop()</code> mid-hold cancels); the Companion&#39;s hold, hands-free, cancel and pause behaviour (including &quot;pausing mid-answer: the stale reply is never spoken&quot; and &quot;a late clip cannot wake a paused app&quot;).</li>
+<li><strong>Negative controls:</strong> I reintroduced five bugs on purpose (no &quot;other key&quot; cancel, release ending a hands-free recording, pause not interrupting, mask sent repeatedly, pause callback skipped). <strong>8 tests failed</strong>; restored, 228 pass.</li>
+<li><strong>A real-Windows test, not a simulation:</strong> a script injected genuine Alt key events with <code>keybd_event</code> and watched the real reader and detector. Result: <strong>hold -&gt; <code>hold-start</code> at 385 ms, <code>hold-end</code> at release; double-tap -&gt; <code>double-tap</code>; single tap -&gt; nothing. PASS.</strong> (The 385 ms is the 350 ms threshold plus up to one 15 ms poll.)</li>
+<li>The self-test now clicks the real <strong>Pause</strong> and <strong>Resume</strong> buttons through IPC and reads the page back: pill &quot;paused&quot;, button &quot;Resume&quot;, banner shown, Ask disabled; after Resume everything returns.</li>
+<li>The doctor gained &quot;Hold-to-talk keys&quot;: proves the reader loads and the keys parse.</li>
+</ul>
+<p><strong>Honest limits and notes</strong></p>
+<ul>
+<li><strong>Not verified:</strong> what <em>your</em> Fn+Alt sends (that depends on your laptop; run <code>npm run keyprobe</code> and press it) and a full spoken question started by holding Alt with the real microphone (the pieces are each tested: key gestures on real Windows, recording on real hardware in the doctor, and the Companion with fakes).</li>
+<li>Polling can <strong>observe</strong> keys but cannot <strong>swallow</strong> them (that needs a low-level hook), so Alt+click or similar still reaches the focused app; the mask key is what stops the lone-Alt menu flash.</li>
+<li>Process hygiene: while testing I found my own multi-line file edits silently failing because the project&#39;s files use Windows line endings (CRLF) and my search strings used LF. The fix was to normalise before matching. Also one selftest run appeared to flip the saved provider and another was terminated at my timeout; neither reproduced in the six runs that followed (all consistent, about 21 s each), so I record it as an unexplained one-off rather than claiming a cause.</li>
+</ul>
+<h2>Phase 10 - &quot;Circle something and ask&quot; (Alt+Space, answer in a pop-up, nothing stored)</h2>
+<p><strong>The request (user):</strong> &quot;use another hotkey like Alt+Space to talk while using the cursor to circle something I have a doubt about. Instead of taking a screenshot and uploading it to GPT, press the hotkey, circle the thing, take a free temporary screenshot, analyse it, and reply in a small pop-up; for a mail, show what we can reply. After copying and pasting, close the pop-up. Every screenshot and cutout must be temporary, not stored, because storing uses memory: hold it temporarily and delete it after the work.&quot;</p>
+<p><strong>THINK</strong></p>
+<ol>
+<li><em>Circle = a path, not a click.</em> While the keys are held, the user moves the mouse; no button is needed. The overlay already receives the cursor position, so drawing the trail is cheap. The cutout is the bounding box of the path with a margin, so a circle, rectangle, underline or squiggle all work, and a tap with no loop falls back to a default area around the cursor.</li>
+<li><em>Only send what was circled.</em> The user said &quot;the thing I want to ask&quot;. Sending the whole screen would share more than they chose, so the model gets <strong>only the cutout</strong>. Circled questions also do not enter the conversation memory.</li>
+<li><em>&quot;Not stored&quot; must be a design rule, a lifecycle rule and a tested rule</em>, not a hope (see below).</li>
+<li><em>Voice is optional.</em> Speaking while circling (&quot;say no politely&quot;) is supported; circling alone asks for help with what is circled; with no Gemini key at all the circle still works through OpenRouter.</li>
+<li><em>Alt+Space belongs to Windows</em> (the window&#39;s system menu). A hotkey that also pops a menu is broken.</li>
+</ol>
+<p><strong>PLAN - parts (all pure and unit tested unless they touch the screen)</strong></p>
+<ul>
+<li><code>ask/lasso.ts</code> bounding box, margin, minimum size, fallback, clamping, DIP to pixel scaling. <code>ask/bitmap.ts</code> crop raw BGRA pixels into a <em>new</em> buffer. <code>ask/placement.ts</code> pop-up beside the circle, never over it, always inside the work area.</li>
+<li><code>ask/temporaryImages.ts</code>: the one holder that owns screenshot memory: <code>wipe()</code> zeroes every buffer; a safety timer wipes an abandoned flow.</li>
+<li><code>ask/selectionService.ts</code>: follows the cursor, grabs the screen once, on release crops and encodes to JPEG, wipes the full-screen pixels immediately, and hands back a cutout with a <code>release()</code> that zeroes it. All screen access is injected, so it is tested with fakes.</li>
+<li>The Companion gets <code>beginAskSelection / endAskSelection / cancelAskSelection</code>; the cutout is released in a <code>finally</code> block, so it is zeroed on success, failure and abandonment.</li>
+<li>Answer pop-up (<code>answerPopup.ts</code>, <code>answer.html/ts</code>): placed beside the circle, streams text, <strong>Copy</strong> (main puts <em>its own</em> copy on the clipboard; the page never supplies the text), <strong>Close</strong> / X / Esc (hides and forgets the text); hidden from screenshots; shown without stealing focus from the mail window.</li>
+<li>A second key controller for the ask chord (hold starts after 120 ms; Esc or any other key cancels).</li>
+</ul>
+<p><strong>BUILD - the engineering that was not obvious</strong></p>
+<ul>
+<li><strong>System-menu blocker.</strong> A Windows low-level keyboard hook (through koffi) swallows <em>only Space while Alt is held</em>. It stores and forwards nothing, never touches other keys, and is removed on Pause or quit. A feasibility test showed the hook receives events on Electron&#39;s main thread and swallows Space-with-Alt but not plain Space. My attempt to also show the menu really opens without the hook was <strong>inconclusive</strong> (the control did not open a menu in that test window), so I claim only what was measured.</li>
+<li><strong>Bug K (found by the live end-to-end test, not by unit tests): the blocker blinded the key reader.</strong> A swallowed key never reaches Windows&#39; key-state table, so <code>GetAsyncKeyState(Space)</code> stayed &quot;up&quot; and AltFun never saw Alt+Space held. Alt alone then ran for 350 ms and started <em>hold-to-talk</em> instead (the test printed <code>listeningMode: &quot;hold&quot;</code>). <strong>Fix:</strong> the blocker tracks the Space it swallowed (<code>SpaceSwallowTracker</code>), the key reader treats it as held, and it keeps swallowing until Space is released so an app never sees half a key press. Regression tests added; <strong>with the tracking removed, 3 tests fail</strong>.</li>
+<li><strong>Bug L (my own test setup):</strong> the first ask test errored with &quot;Choose an OpenRouter vision model&quot; because an earlier self-test had saved <code>chatProvider: openrouter</code> in the temp settings folder. The ask test now starts from default settings.</li>
+<li>A coding slip worth noting: my overlay edit inserted the trail-drawing code inside the animation function because I replaced the <em>first</em> occurrence of a repeated line. TypeScript flagged it; I moved it to module level.</li>
+</ul>
+<p><strong>How &quot;nothing is stored&quot; is enforced and proven</strong></p>
+<table>
+<thead>
+<tr>
+<th>Layer</th>
+<th>What</th>
+<th>Evidence</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Design</td>
+<td>capture read as raw pixels, cropped and JPEG-encoded in memory; no file API in any screenshot module</td>
+<td>source scan</td>
+</tr>
+<tr>
+<td>Lifecycle</td>
+<td>one holder zeroes every buffer on success, failure, cancel and abandonment; safety timer</td>
+<td>tests check the actual bytes are zero (full screen wiped as soon as the JPEG exists; the cutout wiped at release; a late grab after cancel; an abandoned flow after the timer)</td>
+</tr>
+<tr>
+<td>Guard</td>
+<td>a test reads the source of every screenshot module and fails if it can write a file; the only <code>fs</code> users are settings, the self-test and the ask test (which save pictures of AltFun&#39;s <em>own</em> test windows)</td>
+<td><strong>negative control: I added a <code>writeFileSync</code> to an ask module and the test failed</strong></td>
+</tr>
+<tr>
+<td>Limits (honest)</td>
+<td>JavaScript strings (the base64 upload) can only be released for garbage collection, not overwritten, and Chromium owns some image memory</td>
+<td>stated in the code and README</td>
+</tr>
+</tbody></table>
+<p><strong>TEST</strong></p>
+<ul>
+<li>96 new tests (<strong>324 total</strong>): lasso geometry, crop pixels (correct rows, a new buffer, bounds errors), pop-up placement (right, left, below, above, no anchor, second monitor), the selection service on a fake desktop (high-DPI ratio, second monitor, tap fallback, wipe checks, discard, late grab, expiry, trail cap, <strong>no file API called</strong>), the whole Companion ask flow (voice and no voice, silent clip, failures, empty reply, redaction, cancel, interrupt, pause, gating, <strong>every cutout released</strong>), and the Alt+Space chord.</li>
+<li><strong>Negative controls:</strong> removing the release, the abandoned-cutout release, the working-buffer wipe, the crop copy (aliasing the source) and adding a file write made <strong>16 tests fail</strong>; removing the tracker state made 3 fail.</li>
+<li><strong>The live end-to-end run (<code>npm run asktest</code>), in the real app on this PC:</strong> it shows a made-up email in a test window, injects real Alt+Space key events, circles the window with the real cursor, takes the real capture, calls the real model, reads the pop-up, clicks Copy, checks the clipboard, clicks Close, and restores the user&#39;s cursor and clipboard. <strong>First run: FAIL (bug K). After the fix: PASS.</strong> The model&#39;s answer to the made-up email &quot;can we move our meeting from Thursday to Friday at 3pm?&quot; was: <em>&quot;Reply: Hi Sam, Friday at 3pm works for me. See you then! Assumed you want to accept the meeting time change.&quot;</em> The overlay snapshot shows the glowing circle being drawn, the pop-up snapshot shows &quot;Copied ✓&quot;, and the check confirmed the clipboard equalled the answer, the pop-up text was cleared on close, and <strong>0 image buffers were held afterwards</strong>.</li>
+<li>The doctor gained &quot;Circle-to-ask keys&quot;: the keys parse and the blocker installs and removes cleanly (16 of 16 checks pass).</li>
+</ul>
+<p><strong>Honest limits</strong></p>
+<ul>
+<li>Not tested on a mail client or on <em>your</em> content: the live test used a made-up email in a test window. Quality on real screens depends on the model; the prompt asks for a paste-ready reply first.</li>
+<li>Alt+Space uses a system-wide hook. It is narrow and removable, but some security software treats any keyboard hook with suspicion; <code>ALTFUN_ASK_KEYS=Alt+Q</code> avoids it. The claim &quot;the system menu no longer opens&quot; rests on the hook swallowing the key (measured) and Windows&#39; documented behaviour, not on an observed menu.</li>
+<li>Circling across two monitors uses the display where the hold started.</li>
+<li>The pop-up is placed beside the circled area; it can be dragged, but there is no resize memory or history.</li>
+</ul>
+<h2>Phase 11 - Closing the three unverified items: pointing, multi-monitor, microphone</h2>
+<p>The user asked for three things to be measured instead of assumed: pointing accuracy on real screens, speech through the real microphone, and multi-monitor use. They allowed screenshots of real apps, had no second monitor, and were available for a spoken test. Result in one line: <strong>pointing improved a lot and is measured on our own page only; multi-monitor is tested as logic, not hardware; the microphone test found a real problem (the mic starts about 1.5 s after the key press).</strong></p>
+<h3>11a. Pointing accuracy</h3>
+<p><strong>Method.</strong> <code>npm run pointtest</code> shows a made-up page whose element positions are known exactly (read from the page itself), takes the real screenshot, asks the real model &quot;where is X?&quot;, maps the answer through the same code the app uses, and scores it: <em>hit</em> = the arrow lands inside the element, <em>lenient</em> = within 8 px of it. A negative control adds 60 px to every prediction and <strong>must</strong> destroy the score (it did: 0 of the 4 answered cases hit; 7 other calls in that run hit rate limits, so it is a small sample, but the direction is certain).</p>
+<p><strong>What we compared</strong> (earlier rounds, same page, numbers kept in <code>docs/measurements/</code>):</p>
+<table>
+<thead>
+<tr>
+<th>Strategy</th>
+<th>Hit rate</th>
+<th>Median error</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>A. Pixel coordinates on a 1280 px screenshot (what the app did)</td>
+<td><strong>2%</strong></td>
+<td>124 px</td>
+</tr>
+<tr>
+<td>B. Gemini&#39;s native box, normalised 0-1000</td>
+<td>59%</td>
+<td>-</td>
+</tr>
+<tr>
+<td>C. Pixel coordinates on a 1920 px screenshot</td>
+<td>10%</td>
+<td>-</td>
+</tr>
+<tr>
+<td>D. Box on a 1920 px screenshot</td>
+<td>56%</td>
+<td>-</td>
+</tr>
+<tr>
+<td>E. Box, then a close-up of that area at full resolution, asked again</td>
+<td><strong>90%</strong></td>
+<td><strong>1 px</strong></td>
+</tr>
+<tr>
+<td>F. Same with a tighter, enlarged close-up</td>
+<td>85%</td>
+<td>-</td>
+</tr>
+</tbody></table>
+<p><strong>Why E works.</strong> Models are much better at &quot;draw a box&quot; than &quot;give me pixel numbers&quot;, and a small element is a handful of pixels in a 1280 px picture but plenty in a full-resolution crop. So a pointing reply is answered in two passes.</p>
+<p><strong>What shipped.</strong> The prompt now asks for <code>[BOX:ymin,xmin,ymax,xmax:label]</code>; the old <code>[POINT:x,y]</code> still works. After the first answer, the Companion asks the model again about a 520x340 crop around it (skipped when the box is already large). A failed or empty close-up falls back to the first answer, so pointing can only get better, never disappear. The close-up runs while the reply is being spoken. The full-resolution pixels are kept in memory only, and <strong>zeroed after every reply, including failed, interrupted and cancelled ones</strong> (tests check the bytes).</p>
+<p><strong>Measured on the shipped code</strong> (<code>npm run pointtest</code>, 41 targets, the same page): first answer alone <strong>68%</strong> hit; with the close-up <strong>90%</strong> hit (93% lenient), median error <strong>1 px</strong>, 90th percentile 70 px. By kind: icons, menu words, buttons, sidebar rows 100%; words in paragraphs are the weak spot (12 px words 0%, 16 px 100%, 24 px 67%; only 10 words in total, so treat that as &quot;weak&quot;, not as a rate). A pointing reply now takes about 7 s to place the arrow instead of 3.6 s, because it is two model calls; speech does not wait for it.</p>
+<p><strong>What was NOT measured (honest).</strong></p>
+<ul>
+<li><strong>Real apps: attempted and failed.</strong> <code>npm run realapptest</code> asks Windows UI Automation where each control really is (ground truth that does not depend on any AI), screenshots the app, and asks the model about 15 controls per app. The first live run produced no usable numbers: <strong>the Gemini free tier allows 500 requests a day and earlier testing had used it up</strong> (HTTP 429), and some windows were then not found. I deleted the junk report. It needs a rerun after the quota resets.</li>
+<li><strong>A privacy finding before sending anything.</strong> A local-only dry run (<code>--dry=1</code>, which prints every control name and sends nothing) showed that Notepad opens inside the user&#39;s own session and would have put their open tab titles in the screenshot, that Settings shows their account name, and that Explorer&#39;s address bar and Edge&#39;s URL bar showed the Windows user name through the temp-folder path. So the default set became Paint, Calculator, Control Panel and a browser on a clean temporary profile, with sample files under <code>C:\Users\Public</code>; Explorer is opt-in. Lesson: a consent to &quot;screenshots of Notepad&quot; is not consent to whatever Notepad happens to show.</li>
+<li>Results are for one model on one day (<code>gemini-3.5-flash-lite</code>).</li>
+</ul>
+<h3>11b. Multi-monitor</h3>
+<p>No second monitor was available, so the logic was made testable instead. The decisions behind a capture (cursor display first, pairing each display with its screen source, &quot;screen N&quot; labels, the size of the grab) moved into <code>src/main/displayPlan.ts</code> as pure functions, and <code>tests/multiMonitor.test.ts</code> describes six layouts as data: single laptop at 125%, a monitor to the right with mixed scaling, a monitor to the <strong>left</strong> (negative x), a monitor <strong>above</strong> (negative y), a portrait monitor offset upward, and a 4K at 200% beside two others. For every layout, every cursor position, every screen and three spots, the arrow must land on the display the label named, in that display&#39;s own coordinates.</p>
+<p><strong>Bug found by those tests (M):</strong> if a display&#39;s capture was missing but the other sources had ids, the code fell back to pairing by position and gave that display a <em>different</em> display&#39;s screenshot, so the arrow could land on the wrong monitor. The position fallback now applies only to sources with an empty id (the driver quirk it was written for). <strong>Negative controls:</strong> reintroducing that bug, not putting the cursor display first, numbering from 0, and ignoring display scaling each made tests fail.</p>
+<p><strong>Honest limit.</strong> This proves the arithmetic and the numbering, not that Windows reports a real second monitor the way the tests assume. <code>npm run displaytest</code> is the hardware half: it prints what Windows reports, checks the captures for consistency (and for black screens), then flies the arrow to the centre and two corners of every display with a label, so a person can watch it land on the right screen. It has only been run on the single built-in display.</p>
+<h3>11c. Microphone, end to end (<code>npm run voicetest</code>)</h3>
+<p><strong>Method.</strong> The test presses Alt itself (real key events through the real key reader), the real hidden audio window records the user&#39;s voice, the clip goes to Gemini for transcription, and the transcript is scored against the scripted phrase with <strong>word error rate</strong> (the standard measure: word substitutions, insertions and deletions divided by the words said). A stub replaces the chat model (it repeats what it heard), so <strong>no screenshot and no screen content is sent</strong>; only the spoken audio goes to Gemini and nothing is saved but numbers. AltFun speaks the echo back, so the speaker path is exercised too. The test releases Alt a moment after the speaker stops, using the microphone level. (Offline doctor after these changes: 15 passed, 1 warning (the slow start), 0 failed; 422 unit tests.)</p>
+<p><strong>Round 1 (speaking at the key press, the way a person naturally does):</strong> 2 of 6 phrases correct. Four lost words or whole phrases: one captured only &quot;please&quot; of &quot;open the settings menu please&quot;, and three came back empty because the speaker had finished before recording began. Reading the timings explained why: <strong>audio only began arriving 1.1-2.6 s after the key press (median 1.7 s)</strong>. Anything said in that window is lost. (Round 1 also ended hands-free with a single tap, which my test got wrong: hands-free is ended with a double-tap, as designed.)</p>
+<p><strong>Where the 1.3-1.5 s goes</strong> (automatic measurement, no speaking, five holds): opening the microphone takes 0.6-0.8 s every time, the audio graph and worklet 0.1-0.9 s, and hold detection waits 350 ms to tell a hold from a tap.</p>
+<p><strong>Third, independent confirmation, from the doctor.</strong> Its recording check began failing intermittently (&quot;3 frames, expected 6&quot;). The cause was the check, not the microphone: it counted frames over a fixed 1.3 s window starting at connection, so a slow start ate the window (bug R). It now waits for the first audio, reports how long that took, then counts frames for a full second. Result: the microphone <strong>delivers 10 frames a second correctly, but the first audio arrives 1.8 s after the request</strong> (1756 and 1832 ms in two runs; no key-hold wait is involved there, so the start-up itself is the main cost, larger than the 0.6-0.8 s I first attributed to opening the microphone). The doctor now shows this as a warning with the number, so it is visible on any PC.</p>
+<p><strong>Round 2 (the beep comes only once the microphone is live, so this isolates recognition quality):</strong> 4 of 6 perfect, one a single word wrong (&quot;pivot table&quot; heard as &quot;periodic table&quot;, word error rate 0.13), one empty (the very first phrase; cause not established, probably speaking before the beep or first-use start-up). Mean word error rate 0.19, median 0. <strong>Hands-free with a double-tap start and double-tap end: perfect (0.00).</strong> A quick tap is ignored (no recording, no model call). A held-but-silent Alt is recognised as silence and nothing is sent. (In round 1 the same silent hold passed the silence gate and was sent to the model, because that room was noisier; the gate is a fixed level, 0.006 RMS.)</p>
+<p><strong>Speed (medians):</strong> release to finished clip 0.7 s; transcription 3.0 s; release to the transcript 3.7 s; release to the spoken echo 7.5 s with a stub chat. A real answer adds the chat call (about 3.6 s, about 7 s when it points), so a typical question takes <strong>roughly 11 s from letting go to hearing the answer</strong>. That is slow and mostly model and network time.</p>
+<p><strong>Open issue, not fixed (Q):</strong> push-to-talk starts recording about 1.5 s after the key press. Fixes, in the order I would try them: start opening the microphone the moment the key goes down instead of after the 350 ms hold decision (costs a brief microphone flicker on taps); build the audio graph at start-up instead of per recording; play a short &quot;ready&quot; cue once audio is really flowing. Keeping the microphone permanently open would be fastest and is rejected on privacy grounds. This is a product decision, so it is listed here rather than silently changed.</p>
+<p><strong>Honest limits.</strong> One speaker, one room, one laptop microphone, six short phrases (n is tiny); a quiet-room test only; the very first phrase of round 2 failed for a reason I did not establish; the chat stage was stubbed here (it was measured live in earlier phases).</p>
+<p><strong>New bugs and lessons (bug log continues in the appendix):</strong> M display pairing (above), N privacy surprises found by the dry run, R the doctor&#39;s recording check blaming a healthy microphone for a slow start, O a flag typed as <code>--offset 60</code> instead of <code>--offset=60</code> was ignored and ran a full, quota-burning test, P the hands-free test ended with a single tap, Q the microphone start delay (open).</p>
+
+</div>
+</section>
+
+<!-- ============================== PART C ============================== -->
+<section class="part">
+<h1>Part C - Interview preparation</h1>
+
+<h2>C1. Likely questions and answers</h2>
+<h3>Project and design</h3>
+
+<div class="qa"><div class="q">1. What is AltFun and what problem does it solve?</div>
+<div class="a">A Windows assistant that sits next to your cursor. You ask a question by voice or typing; it screenshots your monitors, asks a vision model, speaks the answer, and can fly a pointer to the exact UI element it is talking about. It closes the gap between "the AI told me where to click" and "where is that on my screen".</div></div>
+
+<div class="qa"><div class="q">2. Why Electron? Why not a native app?</div>
+<div class="a">I needed transparent click-through overlays, a tray icon, global hotkeys, screen capture, mic and audio, on Windows, fast. Electron provides all of them in TypeScript, and the privileged/unprivileged split (main process vs sandboxed windows) maps cleanly to my security model. The trade-off is memory footprint, and hold-to-talk needed a small native-call bridge (koffi) because Electron's own shortcuts only report key-down. The original was native Swift/macOS; a Windows port in Swift wasn't an option.</div></div>
+
+<div class="qa"><div class="q">3. Walk me through the architecture in one minute.</div>
+<div class="a">One trusted main process holds API keys, makes every network call, captures screens and runs the state machine. Three kinds of windows: overlays (one per display, transparent and click-through, draw the buddy), a panel (typing/settings/diagnostics), and a hidden engine window (microphone and audio playback, which are browser APIs). They talk over a small allow-listed IPC contract. The main process depends on three provider interfaces (chat, transcription, speech); a registry plugs in Gemini or OpenRouter.</div></div>
+
+<div class="qa"><div class="q">4. How does the pointing actually work?</div>
+<div class="a">The system prompt makes the model end its reply with <code>[POINT:x,y:label]</code> (or <code>:screenN</code>, or <code>[POINT:none]</code>). A regex anchored to the end of the string extracts it; the tag is removed before speech. Each screenshot is labelled with its pixel dimensions and the prompt says to use that as the coordinate space, so the model and app agree. I clamp, scale from screenshot pixels to display coordinates, and the overlay on that display animates a bezier flight to the point.</div></div>
+
+<div class="qa"><div class="q">5. Why a text tag instead of a tool call or JSON output?</div>
+<div class="a">It streams naturally, needs no second pass, works with any provider that returns text (including OpenRouter models without tool support), and the spoken text is just the reply minus the tag. The cost is that it relies on the model following the format, so the parser is strict, tolerant of failure (no tag means no pointing), and tested against malformed input.</div></div>
+
+<div class="qa"><div class="q">6. The overlay is click-through; how does it follow the cursor?</div>
+<div class="a">A click-through window receives no mouse events. So the main process polls <code>screen.getCursorScreenPoint()</code> every 16 ms, only sends an update when it changed, converts to display-local coordinates and pushes it to each overlay. The overlay smooths it with an easing step.</div></div>
+
+<div class="qa"><div class="q">7. How do you handle multiple monitors and DPI scaling?</div>
+<div class="a">One overlay window per display so each has its own scale factor. Screenshots are captured cursor-display-first and labelled "screen N of M", so the model's <code>:screenN</code> indexes the same ordering the app used. Mapping uses each display's bounds in device-independent pixels. The math is unit tested, but I only had one 125% display, so multi-monitor behaviour is designed and tested at the math level, not on real hardware.</div></div>
+
+<h3>Providers and APIs</h3>
+
+<div class="qa"><div class="q">8. Why an interface layer for providers?</div>
+<div class="a">The user only had Gemini and OpenRouter keys, and models change often. The app depends on <code>ChatProvider</code>, <code>TranscriptionProvider</code>, <code>SpeechProvider</code>; only <code>registry.ts</code> names vendors. Swapping or adding one touches the registry and one adapter. It also made the state machine testable with fakes. That's dependency inversion.</div></div>
+
+<div class="qa"><div class="q">9. Gemini has two API styles in your code. Why?</div>
+<div class="a">Google's current docs describe a new Interactions API, but I could only read those docs second-hand and couldn't confirm which style a given key accepts. A config switch (<code>GEMINI_API_STYLE</code>) cost about 40 lines and avoids a confusing 404 later. I'm explicit that this is a hedge and that <code>doctor --live --spend</code> is what will settle it.</div></div>
+
+<div class="qa"><div class="q">10. Why record-then-transcribe instead of streaming speech-to-text?</div>
+<div class="a">Simplicity and one vendor: no websocket, no token endpoint, no turn-assembly logic. The cost is about a second more latency. For a push-to-talk assistant that was a good trade. The original used streaming AssemblyAI; I deliberately chose not to port that complexity.</div></div>
+
+<div class="qa"><div class="q">11. How do you keep API keys safe in a desktop app?</div>
+<div class="a">Keys live only in the main process, come only from the environment, are never written to the settings file, are sent in a header rather than the URL, and are redacted from doctor output. Windows can't reach them: the preload exposes only an allow-listed IPC surface and the audio window has no network at all. Tests assert keys never appear in error messages or logs.</div></div>
+
+<div class="qa"><div class="q">12. What does OpenRouter add, and how do you pick a model?</div>
+<div class="a">Access to many models behind one OpenAI-style API. Because every request includes a screenshot, the model must accept images. OpenRouter's catalog endpoint is public, so I list models filtered by <code>input_modalities</code> including <code>image</code>, free ones first, before the user has a key. There is deliberately no default model: the catalog churns and a stale default fails confusingly.</div></div>
+
+<h3>Reliability and concurrency</h3>
+
+<div class="qa"><div class="q">13. What happens if the user asks a new question while the old one is still running?</div>
+<div class="a">The newest input always wins. Every request owns an AbortController; starting a new one aborts the previous request, stops speech and cancels recording. After each await the code checks the signal before it acts, so a slow stale reply can never speak, point or change state. A test proves it: hold request 1 open, send request 2, release request 1 with "STALE ANSWER", assert it is never spoken.</div></div>
+
+<div class="qa"><div class="q">14. What if text-to-speech fails?</div>
+<div class="a">The reply still gets spoken, with the Windows system voice. A failure returns null from the speech provider (with a secret-free log line) instead of throwing. Only an abort is re-thrown, so cancellation isn't mistaken for failure.</div></div>
+
+<div class="qa"><div class="q">15. How do you stop wasted API calls from accidental key presses or silence?</div>
+<div class="a">The recording buffer is pure logic: under 0.4 s is an accidental tap, no frame above RMS 0.006 is silence, and there is a 60 s cap (about 1.9 MB). Those clips never leave the machine. The transcriber also maps hallucinated "[silence]" replies to an empty transcript.</div></div>
+
+<div class="qa"><div class="q">16. Why store history without the point tag, and without images?</div>
+<div class="a">Old coordinates describe an old screen and would mislead later turns, so history stores the tag-free text. Images only go on the current turn because resending old screenshots would multiply payload and cost. History is capped at 10 exchanges and passed as a snapshot copy so later turns can't mutate what a provider is reading.</div></div>
+
+<h3>Testing and quality</h3>
+
+<div class="qa"><div class="q">17. How did you test something that depends on a screen, a mic and two cloud APIs?</div>
+<div class="a">Layers. Pure logic with unit tests; the state machine with fake providers; API adapters with contract tests against local fake servers shaped like the documented API; the real desktop with a selftest and a preflight doctor; and live APIs with <code>doctor --live --spend</code>, which needs keys. Each layer states what it does not prove.</div></div>
+
+<div class="qa"><div class="q">18. What is the doctor, and why build it?</div>
+<div class="a">A preflight that proves the tools work on a specific PC before any API key matters: screen capture, our windows hidden from capture, overlays, hotkey, mic, the real recording worklet, audio playback, the Windows voice, network reachability and OpenRouter's public catalog. Missing keys are warnings, broken tools are failures, and only failures change the exit code. With keys it can validate them read-only, then spend a few tokens on a chat call and a speak-then-transcribe round trip.</div></div>
+
+<div class="qa"><div class="q">19. Tell me about a bug you found and how.</div>
+<div class="a">Best story: my playback check passed even when I deliberately broke the autoplay setting. I'd used <code>executeJavaScript(script, true)</code>, whose second argument simulates a user gesture, so the page was always allowed to play. I only noticed because I ran a negative control. After passing <code>false</code>, the broken config failed with <code>NotAllowedError</code> and the normal config passed. Lesson: a check you've never seen fail isn't evidence. Other good ones: the overlay dropping messages sent before its page finished loading, and a transcript cleaner that treated "silence is golden" as no speech.</div></div>
+
+<div class="qa"><div class="q">20. Did any of your tests fail because of your mistakes rather than the code?</div>
+<div class="a">Yes, two: I counted a substring that appears twice in JSON, and I expected the wrong alphabetical order. I reported them as test mistakes, re-derived each expectation, and fixed the tests, not the code. Separating "the test was wrong" from "the code was wrong" matters; blindly changing code to satisfy a bad test is how bugs get in.</div></div>
+
+<div class="qa"><div class="q">21. How do you know the capture-exclusion (privacy) claim is true?</div>
+<div class="a">The doctor shows a magenta square at screen centre with capture-exclusion on and screenshots it (must be absent), then turns exclusion off and screenshots again as a control (must be present). If the control isn't seen, the result is "could not verify" rather than a false pass. On this PC it passed both halves.</div></div>
+
+<h3>Process, honesty and next steps</h3>
+
+<div class="qa"><div class="q">22. What did you take from reverse-engineering Clicky?</div>
+<div class="a">That pointing is a text protocol; that the coordinate space is defined by labelled image dimensions; that the proxy exists only to hide keys (and has no caller auth); that images are sent only on the current turn; and that one file was dead code. I tagged each claim observed, inferred or unknown, and noted nothing was run because Clicky is macOS-only.</div></div>
+
+<div class="qa"><div class="q">23. What is not verified, and how would you close that?</div>
+<div class="a">The API calls are now verified live: after a key was added, <code>doctor --live --spend</code> passed a real streamed Gemini chat, a Gemini text-to-speech then speech-to-text round trip (it heard "testing one two three" back), and a real OpenRouter chat. Still not verified: real speech through the microphone end to end, multi-monitor hardware, and pointing accuracy on real UIs. Closing those: use it with the hotkey, then measure pointing on a set of real screenshots.</div></div>
+
+<div class="qa"><div class="q">24. What would you do next?</div>
+<div class="a">(1) Live verification with keys. (2) Measure pointing accuracy and test normalized 0-1000 coordinates for Gemini. (3) Hold-to-talk is done; next is a settings screen to choose the key instead of an environment variable. (4) Hide the overlay during capture as a fallback on older Windows. (5) Packaging and auto-update.</div></div>
+
+<div class="qa"><div class="q">25. How did you use AI assistance, and how do you stay accountable for the result?</div>
+<div class="a">I used it as a pair: it wrote a lot of code quickly, and I set the process around it: plan before code, small slices, tests per slice, an independent read-only review, negative controls for checks, and a journal of decisions and bugs. I can explain every design choice, including the ones I got wrong first. Being clear about unverified areas is part of owning it.</div></div>
+
+<div class="qa"><div class="q">27. Tell me about a concurrency bug in this project.</div>
+<div class="a">The stale-recording race, found by an independent review rather than by my tests. Press the hotkey to stop recording, then type a question before the audio clip comes back: the old clip arrived while the state was still "processing", so it aborted the typed question and answered the old audio. Worse, a clip from an old recording could cancel a newer one. The fix is a session id on every recording; main only accepts the clip of the session it is still waiting for, and any new request invalidates the old session. I wrote five tests, and I verified they fail when the check is removed.</div></div>
+
+<div class="qa"><div class="q">28. Why use an independent reviewer, and what did it find that you hadn't?</div>
+<div class="a">Because the author's tests only cover what the author thought of. I gave a separate read-only agent the code, not my conclusions, and asked for races, trust-boundary and leak problems and for tests that could not fail. It found 15 issues, including a microphone left open if you cancel while it is opening, a malformed point tag being read aloud, and that my "API key never leaks" tests used servers that never echoed the key, so they couldn't fail. I checked each finding against the code before fixing it.</div></div>
+
+<div class="qa"><div class="q">29. How do you know a test or check can actually fail?</div>
+<div class="a">Negative controls: temporarily reintroduce the bug and confirm the test goes red. I did this for the stale-clip tests, the capture-timing test and the key-redaction test, and for the doctor's audio-playback check, which turned out to be incapable of failing at first because the script call I used simulated a user click.</div></div>
+
+<div class="qa"><div class="q">26. What is gstack and how did you use it?</div>
+<div class="a">A Claude Code skill pack that structures work as Think, Plan, Build, Review, Test, Ship, Reflect, each step reading the last. I used it as a process, not an installation: forcing questions before building, an engineering plan with data flow, failure modes and a test matrix before code, then review and QA phases. Installing it would have added a Bun toolchain and hooks in my Claude settings, which wasn't needed to follow the method.</div></div>
+
+<div class="qa"><div class="q">30. How does hold-to-talk work, and why not just use a global shortcut?</div>
+<div class="a">Electron's global shortcut fires once on key-down and never reports release, so it can't do "hold to talk". I read the real key state instead: a 15 ms poll of Windows' GetAsyncKeyState through the koffi native bridge. A pure, unit-tested state machine turns those samples into gestures: held alone for 0.35 s starts listening, release sends, a second key means it was a shortcut and cancels, and two quick taps toggle hands-free. Because Alt is also the menu key, I inject one harmless "unassigned" key press while a lone Alt is held so Windows doesn't open a menu when it is released.</div></div>
+
+<div class="qa"><div class="q">31. Why does Fn+Alt behave like just Alt?</div>
+<div class="a">The Fn key is handled by the laptop's keyboard firmware and normally never reaches the operating system, so no software on Windows can see it. I built a key probe that prints every key Windows reports, so the user can check their own laptop, and made the hold keys configurable in case a model does expose Fn.</div></div>
+
+<div class="qa"><div class="q">32. What does the Pause button do, and how did you make sure it is airtight?</div>
+<div class="a">Pause makes the app inert: it aborts whatever is in flight and cancels any recording, hides the buddy, stops the keyboard poller completely, and ignores typed questions with a notice. Late events cannot wake it, because stale recording clips are rejected by session id and the request abort check runs after every await. Tests cover pausing while listening, pausing mid-answer (the stale reply is never spoken), every input being ignored while paused, and resuming. The choice is saved, so it stays paused across restarts.</div></div>
+
+<div class="qa"><div class="q">33. Walk me through "circle something and ask".</div>
+<div class="a">Hold Alt+Space and draw around something with the mouse. While the keys are held, the main process samples the cursor path and grabs the screen once into memory; the overlay draws the path as a glowing line. On release I take the bounding box of the path with a margin, crop those pixels, encode a JPEG in memory and send only that cutout, plus the spoken question if there is one, to the chat model. The answer streams into a small pop-up placed next to the circled area, with Copy and Close buttons. If you circled an email, the prompt makes it write a reply you can paste.</div></div>
+
+<div class="qa"><div class="q">34. You promised screenshots are never stored. How do you actually guarantee it?</div>
+<div class="a">Three layers. Design: the capture is read as raw pixels, cropped and encoded in memory; no code path writes an image to disk. Lifecycle: every buffer I own is registered in one holder that zeroes it as soon as the answer is produced, fails or is cancelled, with a safety timer for abandoned flows. Tests: unit tests assert the pixels are really zero afterwards, and a source-scanning test fails if any screenshot module gains a file-writing call; I confirmed it fails by adding one on purpose. I am also explicit about the limits: JavaScript strings can't be overwritten, only released, and I can't scrub memory Chromium owns.</div></div>
+
+<div class="qa"><div class="q">35. Alt+Space already means something in Windows. How did you deal with that?</div>
+<div class="a">It opens the focused window's system menu. I install a low-level keyboard hook whose only job is to swallow Space while Alt is held; it records nothing and is removed on Pause or quit. That caused a subtle bug: swallowed keys never reach Windows' key-state table, so my key reader could not see the chord. A live end-to-end test caught it, because Alt alone then started hold-to-talk. The hook now reports the Space it swallowed, with a regression test. The user can also pick a different key and avoid the hook completely.</div></div>
+
+<div class="qa"><div class="q">36. How did you test a feature that depends on the mouse, the keyboard, the screen and a cloud model?</div>
+<div class="a">In layers, ending with a real run. Pure maths for the circle, crop and pop-up placement; fakes for the whole Companion flow (cancel, interrupt, pause, errors, and "every cutout is released"); then a test mode that runs inside the real app: it injects real Alt+Space key events, moves the real cursor around a made-up email in a test window, takes the real screen capture, calls the real model, checks the pop-up text, clicks Copy, verifies the clipboard and clicks Close. It restores the user's cursor and clipboard afterwards, and uses a fake email so none of the user's own content is involved.</div></div>
+<div class="qa"><div class="q">37. How did you decide how the arrow should be pointed, and how do you know it works?</div>
+<div class="a">I measured instead of guessing. A test page with known element positions gives ground truth; the real model is asked "where is X?" and the answer goes through the same mapping code the app uses. Asking for pixel coordinates hit the target 2% of the time; asking for a normalised bounding box 59%; asking for a box and then a second, close-up look at full resolution 90%, median error 1 px. I shipped that, with a fallback to the first answer if the close-up fails. I also ran a negative control, shifting every answer by 60 px, to prove the scoring really drops.</div></div>
+<div class="qa"><div class="q">38. What did you not manage to measure, and why?</div>
+<div class="a">Accuracy on real apps. The harness asks Windows UI Automation for each control's true position, but my first live run hit the Gemini free tier's daily limit of 500 requests. I deleted the empty result rather than report it, and I listed it as not verified. I also found, in a local dry run that sends nothing, that Notepad and Settings would have put the user's tab titles and account name into the screenshot, so I chose different apps.</div></div>
+<div class="qa"><div class="q">39. How do you test multi-monitor behaviour without a second monitor?</div>
+<div class="a">I moved the decisions into pure functions and described six layouts as data (negative coordinates, stacked, portrait, mixed scaling), then asserted that for every layout and every screen the arrow lands on the display the label named. That found a real bug where a missing capture was paired with another display's screenshot. The honest limit is that it proves the arithmetic, not what Windows reports on real hardware, so I added a hardware check script for later.</div></div>
+<div class="qa"><div class="q">40. What did the spoken test find?</div>
+<div class="a">A real flaw: recording starts about 1.5 seconds after the key press (hold detection 350 ms, then 0.6-0.8 s to open the microphone each time), so words spoken straight away are lost. My first round, speaking at the key press, got 2 of 6 right; once the cue waited for the microphone, 4 of 6 were perfect. I documented the cause and the fix options (start opening on key-down, build the audio graph early, play a ready cue) but did not change behaviour without the user's call. I also kept the microphone from staying open permanently for privacy reasons.</div></div>
+<div class="qa"><div class="q">41. What is word error rate?</div>
+<div class="a">The number of word substitutions, insertions and deletions needed to turn what the recogniser heard into what was said, divided by the number of words said. Zero is perfect; it can exceed one. I also report whether the first and last words survived, because that shows clipping at the start or end of the recording.</div></div>
+
+
+<h2>C2. Glossary</h2>
+<table>
+<tr><th>Term</th><th>Meaning</th></tr>
+<tr><td>Electron</td><td>Framework for desktop apps with web tech: one Node "main" process plus Chromium windows ("renderers").</td></tr>
+<tr><td>IPC</td><td>Inter-process communication: how main and windows exchange messages.</td></tr>
+<tr><td>Preload script</td><td>Code that runs before a window's page, in a privileged context, exposing a small safe API to the page.</td></tr>
+<tr><td>Context isolation / sandbox</td><td>Keeps page code and privileged code in separate worlds, and limits what the window can do.</td></tr>
+<tr><td>CSP</td><td>Content-Security-Policy: a header/meta tag restricting what a page may load or connect to.</td></tr>
+<tr><td>SSE</td><td>Server-sent events: a one-way text stream (<code>data: ...</code> lines) used to stream model output.</td></tr>
+<tr><td>AbortController</td><td>Standard way to cancel an in-flight <code>fetch</code> or async operation.</td></tr>
+<tr><td>AudioWorklet</td><td>Runs audio-processing code on the audio thread; used to frame microphone samples.</td></tr>
+<tr><td>PCM16 / WAV</td><td>Raw 16-bit audio samples / the same samples with a 44-byte header so players understand them.</td></tr>
+<tr><td>RMS</td><td>Root-mean-square: a measure of audio loudness for a block of samples.</td></tr>
+<tr><td>Content protection</td><td>OS flag (Windows <code>WDA_EXCLUDEFROMCAPTURE</code>) that hides a window from screen capture.</td></tr>
+<tr><td>DIP</td><td>Device-independent pixels: the scaled units Windows uses on high-DPI displays.</td></tr>
+<tr><td>Contract test</td><td>A test of an adapter against a fake server that imitates the documented API.</td></tr>
+<tr><td>Control group / negative control</td><td>A deliberate variant that <i>should</i> change the result, proving a test is capable of detecting the thing.</td></tr>
+<tr><td>Dependency inversion</td><td>High-level code depends on interfaces; concrete vendors are plugged in elsewhere.</td></tr>
+<tr><td>gstack</td><td>A Claude Code skill pack that structures work as Think, Plan, Build, Review, Test, Ship, Reflect. Used here as a process, not installed.</td></tr>
+</table>
+
+<h2>C3. Numbers cheat sheet</h2>
+<table>
+<tr><th>What</th><th>Value</th></tr>
+<tr><td>Screenshot long edge / JPEG quality</td><td>1280 px / 80</td></tr>
+<tr><td>History kept</td><td>10 exchanges (text only)</td></tr>
+<tr><td>Audio</td><td>16 kHz mono PCM16, 100 ms frames of 1,600 samples</td></tr>
+<tr><td>Recording limits</td><td>min 0.4 s, silence RMS &lt; 0.006, max 60 s (~1.9 MB)</td></tr>
+<tr><td>Inline request cap (Gemini)</td><td>20 MB total; upload guard at 14 MB raw (base64 adds a third)</td></tr>
+<tr><td>Gemini TTS audio</td><td>24 kHz mono PCM16, WAV</td></tr>
+<tr><td>Flight</td><td>0.6 to 1.4 s (distance/800), arc height &le; 80 px, scale up to 1.3x, hold 3 s</td></tr>
+<tr><td>Cursor poll</td><td>16 ms (~60 Hz)</td></tr>
+<tr><td>OpenRouter catalog (live, build day)</td><td>335 vision-capable models, 8 free</td></tr>
+<tr><td>Free-model rate limit (OpenRouter docs)</td><td>20 requests/min; 50/day, or 1,000/day with credits purchased</td></tr>
+<tr><td>Tests</td><td>all automated + doctor (14 checks key-free) + selftest</td></tr>
+</table>
+</section>
+</body>
+</html>

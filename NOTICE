@@ -1,0 +1,12 @@
+AltFun is an independent implementation. Its design, protocol details and a few
+constants were derived from reading farzaa/clicky (https://github.com/farzaa/clicky),
+which is licensed under the MIT License:
+
+  MIT License
+  Copyright (c) 2026 Farza
+
+Specifically derived: the trailing "[POINT:x,y:label:screenN]" reply protocol and
+its parsing pattern, the screenshot size/quality, the flight-animation constants,
+the AssemblyAI streaming parameters, and the Cloudflare Worker route contract
+(/chat, /tts, /transcribe-token). No Swift source or prompt text was copied;
+the system prompt was rewritten.

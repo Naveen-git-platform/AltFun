@@ -1,0 +1,12 @@
+node_modules/
+dist/
+release/
+.vitest/
+*.log
+
+# Secrets: only the empty template is ever committed.
+.env
+.env.*
+!.env.example
+*.bin
+keys.bin

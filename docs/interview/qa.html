@@ -1,0 +1,127 @@
+<h3>Project and design</h3>
+
+<div class="qa"><div class="q">1. What is AltFun and what problem does it solve?</div>
+<div class="a">A Windows assistant that sits next to your cursor. You ask a question by voice or typing; it screenshots your monitors, asks a vision model, speaks the answer, and can fly a pointer to the exact UI element it is talking about. It closes the gap between "the AI told me where to click" and "where is that on my screen".</div></div>
+
+<div class="qa"><div class="q">2. Why Electron? Why not a native app?</div>
+<div class="a">I needed transparent click-through overlays, a tray icon, global hotkeys, screen capture, mic and audio, on Windows, fast. Electron provides all of them in TypeScript, and the privileged/unprivileged split (main process vs sandboxed windows) maps cleanly to my security model. The trade-off is memory footprint, and hold-to-talk needed a small native-call bridge (koffi) because Electron's own shortcuts only report key-down. The original was native Swift/macOS; a Windows port in Swift wasn't an option.</div></div>
+
+<div class="qa"><div class="q">3. Walk me through the architecture in one minute.</div>
+<div class="a">One trusted main process holds API keys, makes every network call, captures screens and runs the state machine. Three kinds of windows: overlays (one per display, transparent and click-through, draw the buddy), a panel (typing/settings/diagnostics), and a hidden engine window (microphone and audio playback, which are browser APIs). They talk over a small allow-listed IPC contract. The main process depends on three provider interfaces (chat, transcription, speech); a registry plugs in Gemini or OpenRouter.</div></div>
+
+<div class="qa"><div class="q">4. How does the pointing actually work?</div>
+<div class="a">The system prompt makes the model end its reply with <code>[POINT:x,y:label]</code> (or <code>:screenN</code>, or <code>[POINT:none]</code>). A regex anchored to the end of the string extracts it; the tag is removed before speech. Each screenshot is labelled with its pixel dimensions and the prompt says to use that as the coordinate space, so the model and app agree. I clamp, scale from screenshot pixels to display coordinates, and the overlay on that display animates a bezier flight to the point.</div></div>
+
+<div class="qa"><div class="q">5. Why a text tag instead of a tool call or JSON output?</div>
+<div class="a">It streams naturally, needs no second pass, works with any provider that returns text (including OpenRouter models without tool support), and the spoken text is just the reply minus the tag. The cost is that it relies on the model following the format, so the parser is strict, tolerant of failure (no tag means no pointing), and tested against malformed input.</div></div>
+
+<div class="qa"><div class="q">6. The overlay is click-through; how does it follow the cursor?</div>
+<div class="a">A click-through window receives no mouse events. So the main process polls <code>screen.getCursorScreenPoint()</code> every 16 ms, only sends an update when it changed, converts to display-local coordinates and pushes it to each overlay. The overlay smooths it with an easing step.</div></div>
+
+<div class="qa"><div class="q">7. How do you handle multiple monitors and DPI scaling?</div>
+<div class="a">One overlay window per display so each has its own scale factor. Screenshots are captured cursor-display-first and labelled "screen N of M", so the model's <code>:screenN</code> indexes the same ordering the app used. Mapping uses each display's bounds in device-independent pixels. The math is unit tested, but I only had one 125% display, so multi-monitor behaviour is designed and tested at the math level, not on real hardware.</div></div>
+
+<h3>Providers and APIs</h3>
+
+<div class="qa"><div class="q">8. Why an interface layer for providers?</div>
+<div class="a">The user only had Gemini and OpenRouter keys, and models change often. The app depends on <code>ChatProvider</code>, <code>TranscriptionProvider</code>, <code>SpeechProvider</code>; only <code>registry.ts</code> names vendors. Swapping or adding one touches the registry and one adapter. It also made the state machine testable with fakes. That's dependency inversion.</div></div>
+
+<div class="qa"><div class="q">9. Gemini has two API styles in your code. Why?</div>
+<div class="a">Google's current docs describe a new Interactions API, but I could only read those docs second-hand and couldn't confirm which style a given key accepts. A config switch (<code>GEMINI_API_STYLE</code>) cost about 40 lines and avoids a confusing 404 later. I'm explicit that this is a hedge and that <code>doctor --live --spend</code> is what will settle it.</div></div>
+
+<div class="qa"><div class="q">10. Why record-then-transcribe instead of streaming speech-to-text?</div>
+<div class="a">Simplicity and one vendor: no websocket, no token endpoint, no turn-assembly logic. The cost is about a second more latency. For a push-to-talk assistant that was a good trade. The original used streaming AssemblyAI; I deliberately chose not to port that complexity.</div></div>
+
+<div class="qa"><div class="q">11. How do you keep API keys safe in a desktop app?</div>
+<div class="a">Keys live only in the main process, come only from the environment, are never written to the settings file, are sent in a header rather than the URL, and are redacted from doctor output. Windows can't reach them: the preload exposes only an allow-listed IPC surface and the audio window has no network at all. Tests assert keys never appear in error messages or logs.</div></div>
+
+<div class="qa"><div class="q">12. What does OpenRouter add, and how do you pick a model?</div>
+<div class="a">Access to many models behind one OpenAI-style API. Because every request includes a screenshot, the model must accept images. OpenRouter's catalog endpoint is public, so I list models filtered by <code>input_modalities</code> including <code>image</code>, free ones first, before the user has a key. There is deliberately no default model: the catalog churns and a stale default fails confusingly.</div></div>
+
+<h3>Reliability and concurrency</h3>
+
+<div class="qa"><div class="q">13. What happens if the user asks a new question while the old one is still running?</div>
+<div class="a">The newest input always wins. Every request owns an AbortController; starting a new one aborts the previous request, stops speech and cancels recording. After each await the code checks the signal before it acts, so a slow stale reply can never speak, point or change state. A test proves it: hold request 1 open, send request 2, release request 1 with "STALE ANSWER", assert it is never spoken.</div></div>
+
+<div class="qa"><div class="q">14. What if text-to-speech fails?</div>
+<div class="a">The reply still gets spoken, with the Windows system voice. A failure returns null from the speech provider (with a secret-free log line) instead of throwing. Only an abort is re-thrown, so cancellation isn't mistaken for failure.</div></div>
+
+<div class="qa"><div class="q">15. How do you stop wasted API calls from accidental key presses or silence?</div>
+<div class="a">The recording buffer is pure logic: under 0.4 s is an accidental tap, no frame above RMS 0.006 is silence, and there is a 60 s cap (about 1.9 MB). Those clips never leave the machine. The transcriber also maps hallucinated "[silence]" replies to an empty transcript.</div></div>
+
+<div class="qa"><div class="q">16. Why store history without the point tag, and without images?</div>
+<div class="a">Old coordinates describe an old screen and would mislead later turns, so history stores the tag-free text. Images only go on the current turn because resending old screenshots would multiply payload and cost. History is capped at 10 exchanges and passed as a snapshot copy so later turns can't mutate what a provider is reading.</div></div>
+
+<h3>Testing and quality</h3>
+
+<div class="qa"><div class="q">17. How did you test something that depends on a screen, a mic and two cloud APIs?</div>
+<div class="a">Layers. Pure logic with unit tests; the state machine with fake providers; API adapters with contract tests against local fake servers shaped like the documented API; the real desktop with a selftest and a preflight doctor; and live APIs with <code>doctor --live --spend</code>, which needs keys. Each layer states what it does not prove.</div></div>
+
+<div class="qa"><div class="q">18. What is the doctor, and why build it?</div>
+<div class="a">A preflight that proves the tools work on a specific PC before any API key matters: screen capture, our windows hidden from capture, overlays, hotkey, mic, the real recording worklet, audio playback, the Windows voice, network reachability and OpenRouter's public catalog. Missing keys are warnings, broken tools are failures, and only failures change the exit code. With keys it can validate them read-only, then spend a few tokens on a chat call and a speak-then-transcribe round trip.</div></div>
+
+<div class="qa"><div class="q">19. Tell me about a bug you found and how.</div>
+<div class="a">Best story: my playback check passed even when I deliberately broke the autoplay setting. I'd used <code>executeJavaScript(script, true)</code>, whose second argument simulates a user gesture, so the page was always allowed to play. I only noticed because I ran a negative control. After passing <code>false</code>, the broken config failed with <code>NotAllowedError</code> and the normal config passed. Lesson: a check you've never seen fail isn't evidence. Other good ones: the overlay dropping messages sent before its page finished loading, and a transcript cleaner that treated "silence is golden" as no speech.</div></div>
+
+<div class="qa"><div class="q">20. Did any of your tests fail because of your mistakes rather than the code?</div>
+<div class="a">Yes, two: I counted a substring that appears twice in JSON, and I expected the wrong alphabetical order. I reported them as test mistakes, re-derived each expectation, and fixed the tests, not the code. Separating "the test was wrong" from "the code was wrong" matters; blindly changing code to satisfy a bad test is how bugs get in.</div></div>
+
+<div class="qa"><div class="q">21. How do you know the capture-exclusion (privacy) claim is true?</div>
+<div class="a">The doctor shows a magenta square at screen centre with capture-exclusion on and screenshots it (must be absent), then turns exclusion off and screenshots again as a control (must be present). If the control isn't seen, the result is "could not verify" rather than a false pass. On this PC it passed both halves.</div></div>
+
+<h3>Process, honesty and next steps</h3>
+
+<div class="qa"><div class="q">22. What did you take from reverse-engineering Clicky?</div>
+<div class="a">That pointing is a text protocol; that the coordinate space is defined by labelled image dimensions; that the proxy exists only to hide keys (and has no caller auth); that images are sent only on the current turn; and that one file was dead code. I tagged each claim observed, inferred or unknown, and noted nothing was run because Clicky is macOS-only.</div></div>
+
+<div class="qa"><div class="q">23. What is not verified, and how would you close that?</div>
+<div class="a">The API calls are now verified live: after a key was added, <code>doctor --live --spend</code> passed a real streamed Gemini chat, a Gemini text-to-speech then speech-to-text round trip (it heard "testing one two three" back), and a real OpenRouter chat. Still not verified: real speech through the microphone end to end, multi-monitor hardware, and pointing accuracy on real UIs. Closing those: use it with the hotkey, then measure pointing on a set of real screenshots.</div></div>
+
+<div class="qa"><div class="q">24. What would you do next?</div>
+<div class="a">(1) Live verification with keys. (2) Measure pointing accuracy and test normalized 0-1000 coordinates for Gemini. (3) Hold-to-talk is done; next is a settings screen to choose the key instead of an environment variable. (4) Hide the overlay during capture as a fallback on older Windows. (5) Packaging and auto-update.</div></div>
+
+<div class="qa"><div class="q">25. How did you use AI assistance, and how do you stay accountable for the result?</div>
+<div class="a">I used it as a pair: it wrote a lot of code quickly, and I set the process around it: plan before code, small slices, tests per slice, an independent read-only review, negative controls for checks, and a journal of decisions and bugs. I can explain every design choice, including the ones I got wrong first. Being clear about unverified areas is part of owning it.</div></div>
+
+<div class="qa"><div class="q">27. Tell me about a concurrency bug in this project.</div>
+<div class="a">The stale-recording race, found by an independent review rather than by my tests. Press the hotkey to stop recording, then type a question before the audio clip comes back: the old clip arrived while the state was still "processing", so it aborted the typed question and answered the old audio. Worse, a clip from an old recording could cancel a newer one. The fix is a session id on every recording; main only accepts the clip of the session it is still waiting for, and any new request invalidates the old session. I wrote five tests, and I verified they fail when the check is removed.</div></div>
+
+<div class="qa"><div class="q">28. Why use an independent reviewer, and what did it find that you hadn't?</div>
+<div class="a">Because the author's tests only cover what the author thought of. I gave a separate read-only agent the code, not my conclusions, and asked for races, trust-boundary and leak problems and for tests that could not fail. It found 15 issues, including a microphone left open if you cancel while it is opening, a malformed point tag being read aloud, and that my "API key never leaks" tests used servers that never echoed the key, so they couldn't fail. I checked each finding against the code before fixing it.</div></div>
+
+<div class="qa"><div class="q">29. How do you know a test or check can actually fail?</div>
+<div class="a">Negative controls: temporarily reintroduce the bug and confirm the test goes red. I did this for the stale-clip tests, the capture-timing test and the key-redaction test, and for the doctor's audio-playback check, which turned out to be incapable of failing at first because the script call I used simulated a user click.</div></div>
+
+<div class="qa"><div class="q">26. What is gstack and how did you use it?</div>
+<div class="a">A Claude Code skill pack that structures work as Think, Plan, Build, Review, Test, Ship, Reflect, each step reading the last. I used it as a process, not an installation: forcing questions before building, an engineering plan with data flow, failure modes and a test matrix before code, then review and QA phases. Installing it would have added a Bun toolchain and hooks in my Claude settings, which wasn't needed to follow the method.</div></div>
+
+<div class="qa"><div class="q">30. How does hold-to-talk work, and why not just use a global shortcut?</div>
+<div class="a">Electron's global shortcut fires once on key-down and never reports release, so it can't do "hold to talk". I read the real key state instead: a 15 ms poll of Windows' GetAsyncKeyState through the koffi native bridge. A pure, unit-tested state machine turns those samples into gestures: held alone for 0.35 s starts listening, release sends, a second key means it was a shortcut and cancels, and two quick taps toggle hands-free. Because Alt is also the menu key, I inject one harmless "unassigned" key press while a lone Alt is held so Windows doesn't open a menu when it is released.</div></div>
+
+<div class="qa"><div class="q">31. Why does Fn+Alt behave like just Alt?</div>
+<div class="a">The Fn key is handled by the laptop's keyboard firmware and normally never reaches the operating system, so no software on Windows can see it. I built a key probe that prints every key Windows reports, so the user can check their own laptop, and made the hold keys configurable in case a model does expose Fn.</div></div>
+
+<div class="qa"><div class="q">32. What does the Pause button do, and how did you make sure it is airtight?</div>
+<div class="a">Pause makes the app inert: it aborts whatever is in flight and cancels any recording, hides the buddy, stops the keyboard poller completely, and ignores typed questions with a notice. Late events cannot wake it, because stale recording clips are rejected by session id and the request abort check runs after every await. Tests cover pausing while listening, pausing mid-answer (the stale reply is never spoken), every input being ignored while paused, and resuming. The choice is saved, so it stays paused across restarts.</div></div>
+
+<div class="qa"><div class="q">33. Walk me through "circle something and ask".</div>
+<div class="a">Hold Alt+Space and draw around something with the mouse. While the keys are held, the main process samples the cursor path and grabs the screen once into memory; the overlay draws the path as a glowing line. On release I take the bounding box of the path with a margin, crop those pixels, encode a JPEG in memory and send only that cutout, plus the spoken question if there is one, to the chat model. The answer streams into a small pop-up placed next to the circled area, with Copy and Close buttons. If you circled an email, the prompt makes it write a reply you can paste.</div></div>
+
+<div class="qa"><div class="q">34. You promised screenshots are never stored. How do you actually guarantee it?</div>
+<div class="a">Three layers. Design: the capture is read as raw pixels, cropped and encoded in memory; no code path writes an image to disk. Lifecycle: every buffer I own is registered in one holder that zeroes it as soon as the answer is produced, fails or is cancelled, with a safety timer for abandoned flows. Tests: unit tests assert the pixels are really zero afterwards, and a source-scanning test fails if any screenshot module gains a file-writing call; I confirmed it fails by adding one on purpose. I am also explicit about the limits: JavaScript strings can't be overwritten, only released, and I can't scrub memory Chromium owns.</div></div>
+
+<div class="qa"><div class="q">35. Alt+Space already means something in Windows. How did you deal with that?</div>
+<div class="a">It opens the focused window's system menu. I install a low-level keyboard hook whose only job is to swallow Space while Alt is held; it records nothing and is removed on Pause or quit. That caused a subtle bug: swallowed keys never reach Windows' key-state table, so my key reader could not see the chord. A live end-to-end test caught it, because Alt alone then started hold-to-talk. The hook now reports the Space it swallowed, with a regression test. The user can also pick a different key and avoid the hook completely.</div></div>
+
+<div class="qa"><div class="q">36. How did you test a feature that depends on the mouse, the keyboard, the screen and a cloud model?</div>
+<div class="a">In layers, ending with a real run. Pure maths for the circle, crop and pop-up placement; fakes for the whole Companion flow (cancel, interrupt, pause, errors, and "every cutout is released"); then a test mode that runs inside the real app: it injects real Alt+Space key events, moves the real cursor around a made-up email in a test window, takes the real screen capture, calls the real model, checks the pop-up text, clicks Copy, verifies the clipboard and clicks Close. It restores the user's cursor and clipboard afterwards, and uses a fake email so none of the user's own content is involved.</div></div>
+<div class="qa"><div class="q">37. How did you decide how the arrow should be pointed, and how do you know it works?</div>
+<div class="a">I measured instead of guessing. A test page with known element positions gives ground truth; the real model is asked "where is X?" and the answer goes through the same mapping code the app uses. Asking for pixel coordinates hit the target 2% of the time; asking for a normalised bounding box 59%; asking for a box and then a second, close-up look at full resolution 90%, median error 1 px. I shipped that, with a fallback to the first answer if the close-up fails. I also ran a negative control, shifting every answer by 60 px, to prove the scoring really drops.</div></div>
+<div class="qa"><div class="q">38. What did you not manage to measure, and why?</div>
+<div class="a">Accuracy on real apps. The harness asks Windows UI Automation for each control's true position, but my first live run hit the Gemini free tier's daily limit of 500 requests. I deleted the empty result rather than report it, and I listed it as not verified. I also found, in a local dry run that sends nothing, that Notepad and Settings would have put the user's tab titles and account name into the screenshot, so I chose different apps.</div></div>
+<div class="qa"><div class="q">39. How do you test multi-monitor behaviour without a second monitor?</div>
+<div class="a">I moved the decisions into pure functions and described six layouts as data (negative coordinates, stacked, portrait, mixed scaling), then asserted that for every layout and every screen the arrow lands on the display the label named. That found a real bug where a missing capture was paired with another display's screenshot. The honest limit is that it proves the arithmetic, not what Windows reports on real hardware, so I added a hardware check script for later.</div></div>
+<div class="qa"><div class="q">40. What did the spoken test find?</div>
+<div class="a">A real flaw: recording starts about 1.5 seconds after the key press (hold detection 350 ms, then 0.6-0.8 s to open the microphone each time), so words spoken straight away are lost. My first round, speaking at the key press, got 2 of 6 right; once the cue waited for the microphone, 4 of 6 were perfect. I documented the cause and the fix options (start opening on key-down, build the audio graph early, play a ready cue) but did not change behaviour without the user's call. I also kept the microphone from staying open permanently for privacy reasons.</div></div>
+<div class="qa"><div class="q">41. What is word error rate?</div>
+<div class="a">The number of word substitutions, insertions and deletions needed to turn what the recogniser heard into what was said, divided by the number of words said. Zero is perfect; it can exceed one. I also report whether the first and last words survived, because that shows clipping at the start or end of the recording.</div></div>

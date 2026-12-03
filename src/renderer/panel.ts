@@ -1,0 +1,165 @@
+import { Channels, type DiagnosticItem, type ModelChoice, type PanelStatus, type ProviderReadiness } from "../shared/ipc";
+
+const element = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+
+const questionBox = element<HTMLTextAreaElement>("question");
+const alwaysShowCheckbox = element<HTMLInputElement>("alwaysShow");
+
+function providerCell(target: HTMLElement, provider: ProviderReadiness): void {
+  target.textContent = provider.ready ? provider.label : `${provider.label} (no key)`;
+  target.className = provider.ready ? "ok" : "bad";
+}
+
+function render(status: PanelStatus): void {
+  const pill = element("pill");
+  const pillState = status.paused ? "paused" : status.state;
+  pill.textContent =
+    pillState === "listening" && status.listeningMode === "hands-free"
+      ? "listening (hands-free)"
+      : pillState === "listening" && status.listeningMode === "ask"
+        ? "circling…"
+        : pillState;
+  pill.dataset.state = pillState;
+
+  // Pause: inert AltFun. Dim the controls so it is obvious nothing will happen.
+  const pauseButton = element("pause");
+  pauseButton.textContent = status.paused ? "Resume" : "Pause";
+  pauseButton.classList.toggle("resume", status.paused);
+  element("pausedBanner").hidden = !status.paused;
+  element("talkCard").classList.toggle("disabled", status.paused);
+  questionBox.disabled = status.paused;
+  element<HTMLButtonElement>("ask").disabled = status.paused;
+
+  // How to talk: hold-to-talk if the keyboard reader works, else the fallback toggle shortcut.
+  const hint = element("hint");
+  hint.replaceChildren();
+  const key = (text: string) => {
+    const keyElement = document.createElement("kbd");
+    keyElement.textContent = text;
+    return keyElement;
+  };
+  if (status.pushToTalk.holdKeys) {
+    const holdKeys = status.pushToTalk.holdKeys;
+    hint.append("Hold ", key(holdKeys), " to talk, release to send.");
+    hint.append(document.createElement("br"), "Double-tap ", key(holdKeys), " for hands-free; double-tap again to stop.");
+  } else {
+    hint.append("Press ", key(status.pushToTalk.fallbackHotkey.replace("Control", "Ctrl")), " to talk, press again to send.");
+  }
+  if (status.askKeys) {
+    hint.append(document.createElement("br"), "Hold ", key(status.askKeys), ", circle something with the cursor, release: the answer pops up next to it (say a question while circling if you like).");
+  }
+  providerCell(element("chat"), status.providers.chat);
+  providerCell(element("stt"), status.providers.speechToText);
+  providerCell(element("tts"), status.providers.textToSpeech);
+
+  alwaysShowCheckbox.checked = status.alwaysShowBuddy;
+  providerSelect.value = status.settings.chatProvider;
+  modelField.hidden = status.settings.chatProvider !== "openrouter";
+  if (status.settings.chatProvider === "openrouter") {
+    void loadModelsOnce(status.settings.openRouterModel);
+    if (modelsLoaded) modelSelect.value = status.settings.openRouterModel ?? "";
+  }
+  element("reply").textContent = status.lastReplyText ?? "";
+
+  const errorElement = element("error");
+  errorElement.textContent = status.lastError ?? "";
+  errorElement.style.display = status.lastError ? "block" : "none";
+}
+
+// ---- provider + model selection --------------------------------------------
+const providerSelect = element<HTMLSelectElement>("provider");
+const modelSelect = element<HTMLSelectElement>("orModel");
+const modelField = element("orModelField");
+let modelsLoaded = false;
+let loadingModels = false;
+
+async function loadModelsOnce(chosenModel: string | null): Promise<void> {
+  if (modelsLoaded || loadingModels) return;
+  loadingModels = true;
+  try {
+    const models = await window.altfun.invoke<ModelChoice[]>(Channels.panelListModels);
+    modelSelect.replaceChildren();
+    const addGroup = (label: string, group: ModelChoice[]) => {
+      if (group.length === 0) return;
+      const groupElement = document.createElement("optgroup");
+      groupElement.label = label;
+      for (const model of group) {
+        const option = document.createElement("option");
+        option.value = model.id;
+        option.textContent = model.name;
+        groupElement.append(option);
+      }
+      modelSelect.append(groupElement);
+    };
+    const placeholder = document.createElement("option");
+    placeholder.value = "";
+    placeholder.textContent = "Choose a model…";
+    modelSelect.append(placeholder);
+    addGroup("Free", models.filter((model) => model.isFree));
+    addGroup("Paid", models.filter((model) => !model.isFree));
+    modelSelect.value = chosenModel ?? "";
+    modelsLoaded = true;
+  } catch {
+    modelSelect.replaceChildren(new Option("Could not load models (offline?)", ""));
+  } finally {
+    loadingModels = false;
+  }
+}
+
+providerSelect.addEventListener("change", () => window.altfun.send(Channels.panelSetChatProvider, providerSelect.value));
+modelSelect.addEventListener("change", () => {
+  if (modelSelect.value) window.altfun.send(Channels.panelSetOpenRouterModel, modelSelect.value);
+});
+
+// ---- diagnostics --------------------------------------------------------------
+const diagnosticsBox = element("diag");
+element("runChecks").addEventListener("click", async () => {
+  diagnosticsBox.textContent = "Running checks…";
+  try {
+    const items = await window.altfun.invoke<DiagnosticItem[]>(Channels.panelRunDiagnostics);
+    diagnosticsBox.replaceChildren(
+      ...items.map((item) => {
+        const row = document.createElement("div");
+        const badge = document.createElement("b");
+        badge.textContent = item.status.toUpperCase();
+        badge.className = item.status === "pass" ? "ok" : item.status === "fail" ? "bad" : "warn";
+        row.append(badge, `${item.title}: ${item.detail}`);
+        if (item.fix && item.status !== "pass") {
+          const hint = document.createElement("small");
+          hint.textContent = `fix: ${item.fix}`;
+          row.append(hint);
+        }
+        return row;
+      }),
+    );
+  } catch (error) {
+    diagnosticsBox.textContent = `Checks could not run: ${String(error)}`;
+  }
+});
+
+function submitQuestion(): void {
+  const text = questionBox.value.trim();
+  if (!text) return;
+  window.altfun.send(Channels.panelAsk, text);
+  questionBox.value = "";
+}
+
+element("ask").addEventListener("click", submitQuestion);
+questionBox.addEventListener("keydown", (event) => {
+  if (event.key === "Enter" && !event.shiftKey) {
+    event.preventDefault();
+    submitQuestion();
+  }
+});
+element("talk").addEventListener("click", () => window.altfun.send(Channels.panelToggleListening));
+element("pause").addEventListener("click", () => {
+  // The button label is the current action: "Pause" pauses, "Resume" resumes.
+  window.altfun.send(Channels.panelSetPaused, element("pause").textContent === "Pause");
+});
+element("quit").addEventListener("click", () => window.altfun.send(Channels.panelQuit));
+alwaysShowCheckbox.addEventListener("change", () =>
+  window.altfun.send(Channels.panelSetAlwaysShowBuddy, alwaysShowCheckbox.checked),
+);
+
+window.altfun.on(Channels.panelStatus, (payload) => render(payload as PanelStatus));
+void window.altfun.invoke<PanelStatus>(Channels.panelGetStatus).then(render);

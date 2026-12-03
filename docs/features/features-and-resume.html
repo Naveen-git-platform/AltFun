@@ -1,0 +1,318 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>AltFun - features, quality, resume points and how to make it faster</title>
+<style>
+  @page { size: A4; }
+  :root { --ink:#1b1f27; --muted:#5b6475; --line:#d9dde5; --accent:#2563eb; --soft:#f3f6fb; --warn:#92400e; --warnbg:#fef3c7; --okbg:#e8f6ee; --ok:#166534; --badbg:#fde8e8; --bad:#991b1b; }
+  * { box-sizing: border-box; }
+  body { font: 10.5pt/1.5 "Segoe UI", Calibri, Arial, sans-serif; color: var(--ink); margin: 0; }
+  h1 { font-size: 26pt; margin: 0 0 4pt; letter-spacing: -0.5pt; }
+  h2 { font-size: 16pt; margin: 22pt 0 6pt; padding-bottom: 3pt; border-bottom: 2px solid var(--accent); break-after: avoid; }
+  h3 { font-size: 12.5pt; margin: 16pt 0 4pt; color: var(--accent); break-after: avoid; }
+  h4 { font-size: 10.5pt; margin: 9pt 0 2pt; break-after: avoid; }
+  p { margin: 4pt 0 6pt; }
+  ul, ol { margin: 3pt 0 7pt; padding-left: 18pt; } li { margin: 2pt 0; }
+  code { font: 9pt "Cascadia Mono", Consolas, monospace; background: var(--soft); padding: 0 3pt; border-radius: 3pt; }
+  table { border-collapse: collapse; width: 100%; margin: 6pt 0 10pt; font-size: 9.2pt; }
+  th, td { border: 1px solid var(--line); padding: 3.5pt 6pt; vertical-align: top; text-align: left; }
+  th { background: var(--soft); }
+  tr { break-inside: avoid; }
+  .cover { min-height: 235mm; display: flex; flex-direction: column; justify-content: center; }
+  .cover .sub { font-size: 14pt; color: var(--muted); margin-bottom: 18pt; }
+  .cover .meta { color: var(--muted); font-size: 10pt; }
+  .part { break-before: page; }
+  .callout { border-left: 4px solid var(--accent); background: var(--soft); padding: 6pt 10pt; margin: 8pt 0; border-radius: 0 5pt 5pt 0; break-inside: avoid; }
+  .callout.warn { border-color: #d97706; background: var(--warnbg); color: var(--warn); }
+  .callout.ok { border-color: #16a34a; background: var(--okbg); color: var(--ok); }
+  .callout.bad { border-color: #dc2626; background: var(--badbg); color: var(--bad); }
+  .feature { break-inside: avoid-page; border: 1px solid var(--line); border-radius: 6pt; padding: 2pt 12pt 6pt; margin: 12pt 0; }
+  .feature h3 { margin-top: 8pt; }
+  .tag { display: inline-block; font-size: 8.5pt; font-weight: 700; padding: 0 6pt; border-radius: 8pt; margin-left: 6pt; vertical-align: middle; }
+  .tag.strong { background: var(--okbg); color: var(--ok); }
+  .tag.good { background: #e0ecff; color: #1d4ed8; }
+  .tag.partial { background: var(--warnbg); color: var(--warn); }
+  .resume li { margin: 5pt 0; }
+  .small { font-size: 9pt; color: var(--muted); }
+  .num { text-align: right; white-space: nowrap; }
+</style>
+</head>
+<body>
+
+<div class="cover">
+  <h1>AltFun</h1>
+  <div class="sub">What we built, how good it really is, what you can say on a resume,<br>and how each part could be done differently or made faster</div>
+  <div class="meta">A Windows desktop AI assistant (Electron + TypeScript) &middot; uses only Google Gemini and OpenRouter<br>
+  An independent re-implementation of the idea behind the open-source macOS app Clicky (MIT), credited in the NOTICE file; no code was copied.<br>
+  Every number in this document was measured on the dev machine, and the ones that were not are marked as estimates.</div>
+</div>
+
+<div class="part">
+<h2>1. The project in one page</h2>
+<p><b>What it does.</b> You hold <b>Alt</b> and ask a question out loud. AltFun looks at your screen, sends a screenshot and your question to a vision model, speaks the answer, and, when it helps, <b>flies an arrow to the exact button or word</b> it means. A second hotkey, <b>Alt+Space</b>, lets you <b>circle something with the mouse</b> and get an answer (or a paste-ready email reply) in a small pop-up. Nothing about your screen is ever written to disk.</p>
+
+<table>
+<tr><th style="width:30%">Fact</th><th>Value</th></tr>
+<tr><td>Size</td><td>about 8,000 lines of TypeScript in <code>src/</code>, about 4,500 lines of tests</td></tr>
+<tr><td>Automated tests</td><td><b>422 passing</b> (unit, contract tests against fake HTTP servers, privacy source-scans, multi-monitor layouts)</td></tr>
+<tr><td>Other checks</td><td>a 16-check preflight <code>doctor</code>, a real-desktop <code>selftest</code>, and five live measurement tools: <code>asktest</code>, <code>pointtest</code>, <code>realapptest</code>, <code>displaytest</code>, <code>voicetest</code></td></tr>
+<tr><td>Stack</td><td>Electron (main process holds the keys; sandboxed windows), TypeScript, Web Audio worklet, <code>koffi</code> for Win32 calls, vitest</td></tr>
+<tr><td>Providers</td><td>Google Gemini (chat, speech-to-text, text-to-speech) and OpenRouter (chat, with a live model catalog); behind one interface</td></tr>
+<tr><td>Process</td><td>Built slice by slice with a written journal (<code>BUILD_JOURNAL.md</code>): plan, build, independent review, test, with a bug log of 18 entries and what each was found by</td></tr>
+</table>
+
+<div class="callout"><b>The honest framing for interviews and resumes.</b> The <i>idea</i> comes from an existing open-source project, so you do not claim to have invented it. What is yours: the Windows implementation, the provider abstraction, the pointing accuracy work (2% to 90%, measured), the keyboard handling, the privacy guarantee and how it is enforced by tests, and the measurement discipline. That story is stronger than "I built a clone".</div>
+</div>
+
+<div class="part">
+<h2>2. Scorecard: how good is each feature, honestly?</h2>
+<table>
+<tr><th style="width:17%">Feature</th><th style="width:11%">Quality</th><th style="width:36%">Evidence</th><th>Weak spot</th></tr>
+<tr><td>Provider layer (Gemini + OpenRouter, streaming, typed errors, key redaction)</td><td><span class="tag strong">Strong</span></td><td>Verified live (chat, TTS, STT, OpenRouter free model); contract-tested against fake servers incl. error cases; tests prove keys never appear in errors or logs</td><td>Only two providers; the default model had to be changed after an overload; free-tier quota (500 requests/day) was hit</td></tr>
+<tr><td>Hold Alt to talk, double-tap hands-free, Pause</td><td><span class="tag good">Good</span></td><td>Pure gesture state machine, tested; live test: hands-free perfect, quick tap ignored, silent hold ignored; you confirmed "it works great"</td><td><b>Recording starts about 1.5 s after the key press</b>, so words said immediately are lost (open issue, fix options written down)</td></tr>
+<tr><td>Voice pipeline (record, transcribe, speak)</td><td><span class="tag good">Good</span></td><td>Real microphone test: 4 of 6 phrases perfect, 1 one-word error, 1 empty (cue given once the mic was live); word error rate mean 0.19, median 0</td><td>Slow end to end: about 11 s from letting go to hearing an answer; tiny sample (one speaker, six phrases)</td></tr>
+<tr><td>Pointing (box plus close-up)</td><td><span class="tag good">Good</span></td><td>Measured on a ground-truth page: <b>2% to 90% hit rate, median error 124 px to 1 px</b>; negative control proves the scoring works</td><td>Not yet measured on real apps; words in paragraphs weak; takes about 7 s because it is two model calls</td></tr>
+<tr><td>Circle-to-ask (Alt+Space)</td><td><span class="tag strong">Strong</span></td><td>Live end-to-end test with real key events, real cursor, real capture and model: answered a made-up email with a paste-ready reply, Copy worked, zero image buffers left</td><td>Tried on a made-up email, not a real mail client; the keyboard hook can alarm some security software</td></tr>
+<tr><td>Privacy: screenshots in memory only, zeroed after use</td><td><span class="tag strong">Strong</span></td><td>Tests check the actual bytes are zero after success, failure, cancel and interruption; a source-scan test fails if screenshot code can write a file (proven with a negative control)</td><td>JavaScript strings (the base64 upload) can only be left for garbage collection, not overwritten</td></tr>
+<tr><td>Multi-monitor handling</td><td><span class="tag partial">Partial</span></td><td>Six layouts tested as data (monitor left, above, portrait, mixed scaling, 4K at 200%); the tests found and fixed a real wrong-screen bug</td><td>Never run on a real second monitor (none available); <code>displaytest</code> is ready for it</td></tr>
+<tr><td>Preflight doctor and test tooling</td><td><span class="tag strong">Strong</span></td><td>Checks the machine before any key is added; negative controls (reintroduce a bug, confirm the test fails) used throughout; the doctor now reports slow mic start-up</td><td>Some checks depend on the PC (microphone present, a display)</td></tr>
+</table>
+<p class="small">Quality words: <b>Strong</b> = verified live and covered by tests with negative controls. <b>Good</b> = works and measured, with a known limit. <b>Partial</b> = built and logic-tested, but not proven on the real thing.</p>
+</div>
+
+<div class="part">
+<h2>3. Feature by feature: why this approach, the alternatives, and how to speed it up</h2>
+<p>Each block answers your questions in the same order: <b>why we chose it</b>, <b>other ways to do it</b>, and <b>if it is slow, how to make it more effective</b>.</p>
+
+<div class="feature">
+<h3>3.1 Provider abstraction (Gemini and OpenRouter) <span class="tag strong">Strong</span></h3>
+<h4>Why we chose it</h4>
+<p>Three small interfaces (<code>ChatProvider</code>, <code>TranscriptionProvider</code>, <code>SpeechProvider</code>) with one adapter per service. You wanted only Google AI Studio and OpenRouter, and these two behave differently (different request shapes, streaming formats and error styles). Hiding that behind interfaces means the rest of the app never knows which one it talks to, and a provider can be swapped from the panel at run time. Streaming uses server-sent events so the first words arrive early; errors are typed (bad key, rate limit, overloaded) so the user sees a useful message; API keys stay in the main process and are redacted from every error.</p>
+<h4>Other ways</h4>
+<ul>
+<li><b>One official SDK per provider</b>: less code, but each SDK pulls in dependencies, hides streaming details we wanted to test, and ties the app to its release cycle.</li>
+<li><b>A gateway such as LiteLLM or OpenRouter for everything</b>: one API, but speech-to-text and text-to-speech are not uniformly available, and you lose direct access to Gemini features.</li>
+<li><b>A backend server that holds the keys</b>: safer for a shipped product (keys never on the user's PC), but needs hosting and is overkill for a personal tool.</li>
+</ul>
+<h4>If it is slow, make it more effective</h4>
+<ul>
+<li>Reuse HTTP connections (keep-alive) so each call skips the TLS handshake: roughly 100-300 ms per call <i>(estimate)</i>.</li>
+<li>Pick the fastest adequate model: in our test <code>gemini-3.5-flash-lite</code> answered in about 4 s while a larger Gemini model took about 20 s.</li>
+<li>Send smaller images when precision is not needed (the screenshot is 1280 px; a 960 px one is cheaper and faster, at some accuracy cost).</li>
+<li>Race two providers and take the first answer (costs double the quota).</li>
+</ul>
+</div>
+
+<div class="feature">
+<h3>3.2 Hold Alt to talk, double-tap for hands-free, Pause <span class="tag good">Good</span></h3>
+<h4>Why we chose it</h4>
+<p>Electron's global shortcuts only say "pressed", never "still held", so hold-to-talk needs key <i>state</i>. A small poller reads Windows' <code>GetAsyncKeyState</code> about 65 times a second (every 15 ms) through <code>koffi</code> and feeds a <b>pure gesture state machine</b> (tap, hold, double-tap, chord-cancelled) that has no Windows dependency, so every timing case is unit tested. A lone Alt would normally open a window's menu bar, so the app injects a harmless key to "mask" it. The laptop <b>Fn</b> key is invisible to Windows, which is why the shortcut is plain Alt.</p>
+<h4>Other ways</h4>
+<ul>
+<li><b>A low-level keyboard hook (<code>WH_KEYBOARD_LL</code>)</b> for every key: event-driven (no polling) and can swallow keys, but it sits in the path of all typing, and some security software flags it. We use one only for the narrow Alt+Space case.</li>
+<li><b><code>RegisterHotKey</code></b>: cheap and reliable, but only fires on press, not hold or release.</li>
+<li><b>Raw Input or a library such as <code>uiohook-napi</code></b>: more events, but a native dependency to build and maintain.</li>
+</ul>
+<h4>If it is slow (this one is: recording starts about 1.5 s after the press)</h4>
+<p>Measured breakdown: the hold decision waits 350 ms to tell a hold from a tap; opening the microphone takes 0.6-0.8 s; building the audio graph and getting the first frame takes the rest. Fixes in the order I would try them:</p>
+<ul>
+<li><b>Start opening the microphone on key-down</b>, not after the hold decision, and discard the audio if it turns out to be a tap. Saves about 350 ms; costs a brief microphone flicker on taps.</li>
+<li><b>Build the audio graph at start-up</b>, so only the microphone opens per press. Saves about 0.1-0.9 s (varied in our runs).</li>
+<li><b>Play a short "ready" tone</b> when audio is really flowing, so the user knows when to speak. Removes the lost-words problem even if the delay stays.</li>
+<li>Keeping the microphone permanently open would be the fastest, but it keeps the Windows microphone-in-use indicator on all day, so I rejected it on privacy grounds.</li>
+</ul>
+</div>
+
+<div class="feature">
+<h3>3.3 The voice pipeline: record, transcribe, answer, speak <span class="tag good">Good</span></h3>
+<h4>Why we chose it</h4>
+<p>A Web Audio <b>worklet</b> in a hidden window captures 16 kHz mono audio in 100 ms frames; when you let go, the frames become a WAV file, which goes to Gemini for transcription (Gemini does both speech-to-text and text-to-speech, and you wanted only Google and OpenRouter). The reply is spoken with Gemini text-to-speech, with the <b>Windows system voice as a fallback</b>, so a missing key or a failed call never leaves the app silent. The screenshot is taken while transcription runs, so that wait is not added. This "record, then transcribe" design is simple, easy to test (a clip is just bytes), and robust: if anything fails you still have the clip.</p>
+<h4>Other ways</h4>
+<ul>
+<li><b>Streaming speech-to-text</b> (Gemini Live API or another real-time WebSocket service): text appears while you talk.</li>
+<li><b>Local speech-to-text</b> (Whisper through whisper.cpp, or the Windows speech recogniser): no network, no quota, private audio; costs install size and CPU.</li>
+<li><b>One multimodal call</b> that takes audio and the screenshot together and skips the separate transcription.</li>
+<li><b>Local or Windows text-to-speech only</b>: instant start, lower quality.</li>
+</ul>
+<h4>If it is slow (this is the biggest delay: about 11 s from letting go to hearing the answer)</h4>
+<table>
+<tr><th>Stage</th><th class="num">Measured</th><th>Faster way</th><th>Expected gain</th></tr>
+<tr><td>Finish the clip after release</td><td class="num">0.7 s</td><td>Send audio in chunks while recording</td><td>about 0.5 s <i>(estimate)</i></td></tr>
+<tr><td>Speech-to-text</td><td class="num">3.0 s</td><td>Streaming recogniser, or local Whisper-small for short clips</td><td>2-3 s <i>(estimate)</i></td></tr>
+<tr><td>Chat answer (with the screenshot)</td><td class="num">about 3.6 s</td><td>Smaller or faster model; smaller image; start speaking from the stream</td><td>1-2 s <i>(estimate)</i></td></tr>
+<tr><td>Text-to-speech</td><td class="num">about 3.8 s</td><td><b>Speak sentence by sentence</b> as the answer streams; use the Windows voice for the first sentence</td><td>3-5 s <i>(estimate; the largest single win)</i></td></tr>
+<tr><td>Pointing close-up (only when pointing)</td><td class="num">about 3.8 s</td><td>Runs in parallel with speech already; skip it for large targets (already done)</td><td>hidden behind speech</td></tr>
+</table>
+<p class="small">Measured values come from the spoken test and the pointing test; the "expected gain" column is reasoning, not measurement. The two biggest, cheapest wins are sentence-by-sentence speech and a streaming or local recogniser.</p>
+</div>
+
+<div class="feature">
+<h3>3.4 Pointing: asking for a box, then a close-up <span class="tag good">Good</span></h3>
+<h4>Why we chose it</h4>
+<p>The model ends its reply with a plain-text tag that the app strips before speaking, so pointing needs no tool calls and streams naturally. The obvious first version asked for <b>pixel coordinates</b> and it was nearly useless: <b>2% of arrows landed on the target</b>. We measured alternatives on a test page whose true element positions are known, then chose the best:</p>
+<table>
+<tr><th>Approach</th><th class="num">Hit rate</th><th class="num">Median error</th></tr>
+<tr><td>Pixel coordinates on a 1280 px screenshot (the original)</td><td class="num">2%</td><td class="num">124 px</td></tr>
+<tr><td>Bigger screenshot (1920 px), pixel coordinates</td><td class="num">10%</td><td class="num">-</td></tr>
+<tr><td>Gemini's native bounding box (normalised 0-1000)</td><td class="num">59%</td><td class="num">-</td></tr>
+<tr><td>Same box on a 1920 px screenshot</td><td class="num">56%</td><td class="num">-</td></tr>
+<tr><td><b>Box, then a second look at a full-resolution crop (shipped)</b></td><td class="num"><b>90%</b></td><td class="num"><b>1 px</b></td></tr>
+</table>
+<p>Why it works: models are far better at "draw a box around it" than "give pixel numbers", and a small icon is a handful of pixels in a 1280 px picture but plenty in a full-resolution crop. If the close-up fails, the first answer is used, so pointing can only get better, never disappear.</p>
+<h4>Other ways</h4>
+<ul>
+<li><b>Structured output or function calling</b> (a JSON schema for the answer): more formal and validated, but it breaks streaming of the spoken text and is heavier than a tag.</li>
+<li><b>Windows UI Automation</b> (the accessibility tree): gives the <i>exact</i> rectangle of any standard button or menu item with no AI guess, in milliseconds. We already use it as ground truth in <code>realapptest</code>. It does not see inside games, canvases, images or some web content.</li>
+<li><b>OCR for finding words</b> (the built-in Windows OCR is offline and fast): the right tool for "find this word on the page", where our vision approach is weakest.</li>
+<li><b>A grid of numbered tiles</b> overlaid on the screenshot, asking the model to name the tile: robust but coarse.</li>
+</ul>
+<h4>If it is slow or weak, make it more effective</h4>
+<ul>
+<li><b>Hybrid resolver</b> (the biggest improvement I would make): ask the model for the element <i>name</i>, look it up in the UI Automation tree for an exact rectangle, use OCR for words, and fall back to vision only for what neither can see. Faster (milliseconds, no second model call) and more accurate for standard apps.</li>
+<li>Skip the close-up when the first box is already big (done), and start it while the spoken reply plays (done).</li>
+<li>Word-sized targets are the weak spot (only 10 measured); a tighter, enlarged crop did not help overall (85% against 90% for the shipped one), so OCR is the cleaner fix.</li>
+</ul>
+</div>
+
+<div class="feature">
+<h3>3.5 Circle to ask (Alt+Space) <span class="tag strong">Strong</span></h3>
+<h4>Why we chose it</h4>
+<p>Hold Alt+Space, draw a circle around anything with the mouse, optionally say a question, release. AltFun crops only the circled area from a full-resolution capture, sends that small image, and shows the answer (or a paste-ready email reply) in a small pop-up with <b>Copy</b> and <b>Close</b>. Sending only the circled area is better for privacy, cheaper, and gives the model a sharper picture of what you meant. Windows treats Alt+Space as "open the window menu", so a narrow low-level hook swallows <i>only Space while Alt is held</i>. A live test caught a real bug there: the hook hid Space from the app's own key reader, so the chord was never seen; the hook now reports the Space it swallowed.</p>
+<h4>Other ways</h4>
+<ul>
+<li><b>A different hotkey</b> (for example Alt+Q) needs no hook at all; it is a documented setting (<code>ALTFUN_ASK_KEYS</code>) for people who dislike hooks.</li>
+<li><b>A full-screen overlay window</b> you draw on (like a snipping tool): more standard, but it steals focus and interrupts what you were doing.</li>
+<li><b>Click-drag rectangle instead of a free circle</b>: simpler geometry, less natural.</li>
+</ul>
+<h4>If it is slow, make it more effective</h4>
+<ul>
+<li>The answer is one model call on a small image, so it is already the fastest path. To speed it up further: stream the answer into the pop-up as it arrives (the first words appear sooner), and keep the image under about 800 px on its longest side.</li>
+</ul>
+</div>
+
+<div class="feature">
+<h3>3.6 Privacy: screenshots only in memory, always zeroed <span class="tag strong">Strong</span></h3>
+<h4>Why we chose it</h4>
+<p>You asked that no screenshot or cutout is ever stored. So the capture is read as raw pixels, cropped and compressed in memory, sent, and then every buffer is overwritten with zeros: on success, on failure, on cancel, on interruption and by a safety timer. It is enforced three ways: by design (no file API in any screenshot module), by lifecycle tests that check the actual bytes are zero, and by a test that reads the source of every screenshot module and fails if it can write a file. The negative control (I added a file write and the test failed) proves the guard works.</p>
+<h4>Other ways</h4>
+<ul>
+<li><b>Trust and document it</b> (no tests): fast, but nothing stops a later change from breaking the promise.</li>
+<li><b>Run the screen-handling code in a separate, file-less process</b>: stronger isolation, much more complexity.</li>
+</ul>
+<h4>Limits and what would improve it</h4>
+<p>JavaScript strings (the base64 upload) cannot be overwritten, only left for garbage collection, and the browser engine owns some image memory. Sending the image as a binary body instead of base64 would shrink that exposure.</p>
+</div>
+
+<div class="feature">
+<h3>3.7 Multi-monitor and the overlays <span class="tag partial">Partial</span></h3>
+<h4>Why we chose it</h4>
+<p>One transparent, click-through window per display, each in that display's own coordinates, instead of one giant window across all monitors. Per-display windows avoid the mixed-scaling problems (a 150% laptop beside a 100% monitor). The model is told "screen 2 of 3" in each screenshot's label, and the rule that must never break is that <b>"screen N" is exactly <code>captures[N-1]</code></b>. To test that without a second monitor, the decisions (cursor display first, pairing each display with its capture, labels) are pure functions and six layouts are tested as data, including a monitor to the left (negative coordinates) and stacked above. That testing found a real bug: a missing capture could be paired with another display's screenshot.</p>
+<h4>Other ways</h4>
+<ul>
+<li><b>One virtual window spanning all monitors</b>: simpler code, but mixed scaling makes coordinates awkward.</li>
+<li><b>Windows Graphics Capture or DXGI through a native addon</b> instead of Electron's screen capture: faster and can exclude windows precisely, but needs native code.</li>
+</ul>
+<h4>What would make it more effective</h4>
+<p>Run <code>npm run displaytest</code> on a machine with a second monitor: it prints what Windows reports, checks every capture, and flies the arrow across each screen with a label so you can see it land on the right one. Until then the honest claim is "logic tested for six layouts", not "works on multiple monitors".</p>
+</div>
+
+<div class="feature">
+<h3>3.8 The doctor and the measurement tools <span class="tag strong">Strong</span></h3>
+<h4>Why we chose it</h4>
+<p>You asked that the tools be proven to work <i>before</i> any key was added. The <code>doctor</code> runs 16 checks (framework, desktop, network, live): microphone and audio playback, screen capture, content protection, overlay windows, the keyboard blocker. The measurement tools (<code>pointtest</code>, <code>realapptest</code>, <code>voicetest</code>, <code>displaytest</code>) exist because "it seems to work" is not evidence; each reports numbers and each has a negative control or a dry-run mode. <code>realapptest --dry=1</code> lists what would be on screen and sends nothing, which caught that Notepad and Settings would have sent personal details.</p>
+<h4>Other ways</h4>
+<ul>
+<li><b>End-to-end UI test frameworks</b> (Playwright for Electron): great for the panel window, but they cannot press Alt, move the real cursor, or use the real microphone.</li>
+<li><b>Manual testing only</b>: quick to start, but not repeatable, and it cannot measure things like accuracy percentages or per-stage latency.</li>
+</ul>
+<h4>If it is slow</h4>
+<p>The live tools are slow only because they call real models and are rate-limited (the free tier allows 500 requests a day). Use a paid key or a second provider for measurement runs, and cache results per model and date.</p>
+</div>
+</div>
+
+<div class="part">
+<h2>4. Where the time goes, and the order I would fix it</h2>
+<p>A typical spoken question today, measured (the screenshot is taken while transcription runs, so it adds nothing):</p>
+<table>
+<tr><th>Step</th><th class="num">Seconds</th><th>Notes</th></tr>
+<tr><td>Press to first audio</td><td class="num">about 1.5</td><td>words said in this gap are lost</td></tr>
+<tr><td>Let go to finished clip</td><td class="num">0.7</td><td></td></tr>
+<tr><td>Speech-to-text</td><td class="num">3.0</td><td>3.0-5.3 s in our runs</td></tr>
+<tr><td>Chat answer</td><td class="num">about 3.6</td><td>about 7 s when it also points (two model calls)</td></tr>
+<tr><td>Text-to-speech</td><td class="num">about 3.8</td><td>speech starts only after the whole audio is made</td></tr>
+<tr><td><b>Let go to hearing the answer</b></td><td class="num"><b>about 11</b></td><td></td></tr>
+</table>
+<h3>Priority list (best value first)</h3>
+<ol>
+<li><b>Speak sentence by sentence</b> while the answer streams. Biggest single saving (3-5 s <i>estimate</i>), moderate work.</li>
+<li><b>Fix the start delay</b>: open the microphone on key-down, build the audio graph early, play a ready tone. Removes lost words; the cheapest fix with a visible benefit.</li>
+<li><b>Streaming or local speech recognition.</b> Saves 2-3 s <i>(estimate)</i>; bigger change, new dependency or provider.</li>
+<li><b>Hybrid pointing</b> (UI Automation first, OCR for words, vision as fallback): faster and more accurate for standard apps; fixes the weakest case (words).</li>
+<li><b>Measure on real apps and a real second monitor</b> when quota and hardware allow, so the README can say "verified" instead of "logic tested".</li>
+</ol>
+</div>
+
+<div class="part">
+<h2>5. Resume material</h2>
+<div class="callout warn"><b>Rule for a resume:</b> only claim what you can explain and defend in an interview. Every bullet below is backed by something measured or tested in this project, and each notes where a follow-up question will go. Do not claim real-app accuracy, multi-monitor hardware support, or that the speech latency is low: those were not shown.</div>
+
+<h3>One-line summary</h3>
+<p><i>AltFun: a Windows desktop AI screen assistant (Electron, TypeScript) that answers spoken questions about what is on screen, points an on-screen arrow at the answer, and keeps screenshots in memory only; supports Google Gemini and OpenRouter through one provider interface.</i></p>
+
+<h3>Strong bullets (pick 4 to 6)</h3>
+<ul class="resume">
+<li><b>Raised arrow-placement accuracy from 2% to 90%</b> (median error 124 px to 1 px) on a ground-truth test page by replacing pixel coordinates with normalised bounding boxes plus a full-resolution second-pass crop; chosen by measuring six strategies, with a negative control to validate the scoring.
+<span class="small"> Expect: "how did you get ground truth?" (positions read from the page's own layout) and "what about real apps?" (not yet measured; say so).</span></li>
+<li><b>Designed provider-agnostic AI backend</b> in TypeScript: three interfaces (chat, speech-to-text, text-to-speech) with Google Gemini and OpenRouter adapters, SSE streaming, typed errors, timeouts and API-key redaction; verified live and by contract tests against fake HTTP servers.
+<span class="small"> Expect: streaming format differences between the two providers.</span></li>
+<li><b>Built push-to-talk and hands-free voice control on Windows</b>: Win32 key-state polling through koffi feeding a pure, unit-tested gesture state machine (hold, tap, double-tap, chord-cancel), plus a narrow low-level keyboard hook that suppresses the Alt+Space system menu.
+<span class="small"> Expect: why not <code>RegisterHotKey</code> (press only, no hold) and what a hook costs (security software).</span></li>
+<li><b>Enforced a "screenshots never stored" guarantee with tests</b>: memory-only capture, buffers zeroed on success, failure, cancel and interruption (tests assert the bytes), and a source-scan test that fails if any screenshot module can write a file, validated by a negative control.
+<span class="small"> Expect: the limits (strings can't be overwritten; the browser engine owns some memory).</span></li>
+<li><b>Wrote 422 automated tests and 5 live measurement tools</b>, including negative controls that reintroduce bugs to prove the tests fail; found and fixed real bugs this way (a hook that blinded the key reader, a wrong-monitor screenshot pairing, a doctor check that blamed a healthy microphone).
+<span class="small"> Expect: "give me an example of a bug a test found" (use the wrong-monitor pairing one).</span></li>
+<li><b>Measured a real speech pipeline end to end</b> (real microphone, word error rate, per-stage latency) and identified a 1.5 s push-to-talk start-up delay with its causes and fix options.
+<span class="small"> Expect: sample size (six phrases, one speaker); be upfront that it is small.</span></li>
+<li><b>Built "circle to ask"</b>: hold a hotkey, circle any region with the mouse, get an answer or paste-ready email reply in a pop-up from a cropped, in-memory screenshot; verified with an automated test that injects real key and cursor events.</li>
+</ul>
+
+<h3>Shorter versions for a crowded page</h3>
+<ul class="resume">
+<li>Built a Windows AI screen assistant (Electron, TypeScript) with voice control and an on-screen pointer; improved pointing accuracy from 2% to 90% by measurement-driven redesign.</li>
+<li>Implemented a provider-agnostic LLM layer (Gemini, OpenRouter) with streaming, typed errors and key redaction; 422 automated tests incl. negative controls.</li>
+<li>Engineered a privacy guarantee (screenshots memory-only, zeroed after use) and enforced it with source-scanning and byte-level tests.</li>
+</ul>
+
+<h3>Skills and keywords (only those you used)</h3>
+<p>TypeScript, Electron, Node.js, Windows native interop (koffi, Win32 key state, low-level hooks), Web Audio / AudioWorklet, LLM integration (Gemini, OpenRouter), prompt and protocol design, server-sent events streaming, speech-to-text / text-to-speech, computer-vision prompting, state machines, test design (vitest, contract tests, fakes, negative controls), measurement and evaluation design, privacy-by-design, Windows UI Automation (ground truth tooling).</p>
+
+<h3>What not to claim</h3>
+<table>
+<tr><th style="width:42%">Do not say</th><th>Say instead</th></tr>
+<tr><td>"Invented a new AI assistant"</td><td>"Re-implemented the idea of an open-source macOS app for Windows, with original engineering in pointing accuracy, input handling and privacy enforcement"</td></tr>
+<tr><td>"Works on multiple monitors"</td><td>"Multi-monitor logic tested across six layouts; hardware check script included"</td></tr>
+<tr><td>"90% accurate pointing" without context</td><td>"90% hit rate on a ground-truth test page (real-app measurement pending)"</td></tr>
+<tr><td>"Real-time voice" or "fast"</td><td>"End-to-end voice pipeline with measured per-stage latency (about 11 s today) and a prioritised plan to cut it"</td></tr>
+<tr><td>"Production-ready"</td><td>"Working, tested personal-use app; known limits documented"</td></tr>
+</table>
+</div>
+
+<div class="part">
+<h2>6. Quick-answer cheat sheet</h2>
+<table>
+<tr><th style="width:18%">Feature</th><th style="width:27%">Why this way</th><th style="width:27%">Other ways</th><th>If slow, first fix</th></tr>
+<tr><td>Providers</td><td>Interfaces hide two different APIs; swap at run time</td><td>Official SDKs; gateway; own backend</td><td>Keep-alive connections, faster model, smaller image</td></tr>
+<tr><td>Hold to talk</td><td>Need key <i>state</i>, which shortcuts do not give</td><td>Low-level hook, RegisterHotKey, Raw Input</td><td>Start the microphone on key-down; ready tone</td></tr>
+<tr><td>Voice</td><td>Record then transcribe: simple, testable, robust</td><td>Streaming STT, local Whisper, one multimodal call</td><td>Speak sentence by sentence; streaming STT</td></tr>
+<tr><td>Pointing</td><td>Text tag streams; box beats pixels; close-up adds precision</td><td>Structured output, UI Automation, OCR, tile grid</td><td>UI Automation and OCR before vision</td></tr>
+<tr><td>Circle to ask</td><td>Crop only what matters: private, cheap, sharper</td><td>Different hotkey, overlay snipper, rectangle</td><td>Stream the answer into the pop-up</td></tr>
+<tr><td>Privacy</td><td>Memory only, zeroed, guarded by tests</td><td>Trust only; separate process</td><td>Binary upload instead of base64</td></tr>
+<tr><td>Multi-monitor</td><td>Per-display windows; pure, testable layout logic</td><td>One spanning window; native capture</td><td>Run the hardware check on a real second monitor</td></tr>
+<tr><td>Testing</td><td>Fakes for logic, live tools for the real world, negative controls</td><td>UI test frameworks, manual only</td><td>Paid key or second provider for measurement runs</td></tr>
+</table>
+<div class="callout ok"><b>One sentence to end an interview answer on:</b> "I measured it, found it was weak, changed the approach, and measured again, and I can tell you exactly what I have and have not verified."</div>
+</div>
+
+</body>
+</html>

@@ -1,0 +1,111 @@
+{
+  "measuredAt": "2026-11-30T21:20:05.405Z",
+  "display": {
+    "x": 0,
+    "y": 0,
+    "width": 1536,
+    "height": 864,
+    "scaleFactor": 1.25
+  },
+  "offsetPx": 60,
+  "runs": [
+    {
+      "model": "gemini-3.5-flash-lite",
+      "variant": "shipped",
+      "description": "what the app does: box, then close-up at full resolution",
+      "summary": [
+        {
+          "group": "icon-28px",
+          "attempts": 1,
+          "answeredRate": 1,
+          "hitRate": 0,
+          "lenientHitRate": 0,
+          "medianPx": 423.1874745166185,
+          "p90Px": 423.1874745166185,
+          "medianLatencyMs": 11417
+        },
+        {
+          "group": "menu-14px",
+          "attempts": 1,
+          "answeredRate": 1,
+          "hitRate": 0,
+          "lenientHitRate": 0,
+          "medianPx": 86.83117689998447,
+          "p90Px": 86.83117689998447,
+          "medianLatencyMs": 46701
+        },
+        {
+          "group": "sidebar-row",
+          "attempts": 0,
+          "answeredRate": 0,
+          "hitRate": 0,
+          "lenientHitRate": 0,
+          "medianPx": null,
+          "p90Px": null,
+          "medianLatencyMs": null
+        },
+        {
+          "group": "button-large",
+          "attempts": 1,
+          "answeredRate": 1,
+          "hitRate": 0,
+          "lenientHitRate": 0,
+          "medianPx": 84.46814905576889,
+          "p90Px": 84.46814905576889,
+          "medianLatencyMs": 38037
+        },
+        {
+          "group": "button-small",
+          "attempts": 0,
+          "answeredRate": 0,
+          "hitRate": 0,
+          "lenientHitRate": 0,
+          "medianPx": null,
+          "p90Px": null,
+          "medianLatencyMs": null
+        },
+        {
+          "group": "word-12px",
+          "attempts": 0,
+          "answeredRate": 0,
+          "hitRate": 0,
+          "lenientHitRate": 0,
+          "medianPx": null,
+          "p90Px": null,
+          "medianLatencyMs": null
+        },
+        {
+          "group": "word-16px",
+          "attempts": 1,
+          "answeredRate": 1,
+          "hitRate": 0,
+          "lenientHitRate": 0,
+          "medianPx": 68.53213001889321,
+          "p90Px": 68.53213001889321,
+          "medianLatencyMs": 46833
+        },
+        {
+          "group": "word-24px",
+          "attempts": 0,
+          "answeredRate": 0,
+          "hitRate": 0,
+          "lenientHitRate": 0,
+          "medianPx": null,
+          "p90Px": null,
+          "medianLatencyMs": null
+        },
+        {
+          "group": "ALL",
+          "attempts": 4,
+          "answeredRate": 1,
+          "hitRate": 0,
+          "lenientHitRate": 0,
+          "medianPx": 85.64966297787669,
+          "p90Px": 322.2805852316284,
+          "medianLatencyMs": 42369
+        }
+      ],
+      "failures": 7
+    }
+  ]
+}
