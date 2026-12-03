@@ -4,6 +4,7 @@ import {
   planFlight,
   type Point,
 } from "../shared/geometry";
+import { auraTarget, easeToward } from "../shared/aura";
 import { highlightRects } from "../shared/highlightGeometry";
 import {
   Channels,
@@ -27,6 +28,9 @@ const buddyElement = document.getElementById("buddy")!;
 const triangleElement = document.getElementById("triangle")!;
 const bubbleElement = document.getElementById("bubble")!;
 const waveformBars = Array.from(document.querySelectorAll<HTMLElement>("#waveform i"));
+const auraElement = document.getElementById("aura")!;
+let voiceState: VoiceState = "idle";
+let auraOpacity = 0;
 
 let mode: Mode = "following";
 let cursor: Point = { x: -200, y: -200 };
@@ -67,6 +71,10 @@ function animationFrame(): void {
     const envelope = 0.45 + 0.55 * Math.abs(Math.sin(performance.now() / 140 + index * 1.3));
     bar.style.height = `${4 + audioLevel * 18 * envelope}px`;
   });
+  // Siri-style edge light: eases toward how bright it should be (voice level while listening).
+  const shownHere = isBuddyVisible && isActiveDisplay;
+  auraOpacity = easeToward(auraOpacity, auraTarget(voiceState, audioLevel, shownHere));
+  auraElement.style.opacity = auraOpacity.toFixed(3);
   render();
 requestAnimationFrame(animationFrame);
 }
@@ -167,6 +175,8 @@ window.altfun.on(Channels.overlayCursor, (payload) => {
 });
 
 window.altfun.on(Channels.overlayState, (payload) => {
+  voiceState = payload as VoiceState;
+  document.body.dataset.state = voiceState;
   buddyElement.dataset.state = payload as VoiceState;
 });
 

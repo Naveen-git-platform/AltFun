@@ -38,6 +38,22 @@
         transition: opacity 0.4s ease-out, transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
       }
       #bubble.shown { opacity: 1; transform: scale(1); }
+      /* Siri-style light around the screen edge: a big rotating colour wheel, visible only near the edges (mask). */
+      #aura {
+        position: absolute; inset: 0; pointer-events: none; opacity: 0; overflow: hidden;
+        -webkit-mask-image: radial-gradient(farthest-corner at 50% 50%, transparent 66%, rgba(0, 0, 0, 0.30) 84%, #000 100%);
+        mask-image: radial-gradient(farthest-corner at 50% 50%, transparent 66%, rgba(0, 0, 0, 0.30) 84%, #000 100%);
+      }
+      #aura i {
+        position: absolute; left: 50%; top: 50%; width: 200vmax; height: 200vmax; margin: -100vmax 0 0 -100vmax;
+        background: conic-gradient(from 0deg, var(--a1), var(--a2), var(--a3), var(--a4), var(--a1));
+        animation: aura-rotate var(--spin) linear infinite; will-change: transform;
+      }
+      body { --a1: #34d399; --a2: #22d3ee; --a3: #3b82f6; --a4: #22d3ee; --spin: 9s; }
+      body[data-state="processing"] { --a1: #a78bfa; --a2: #f472b6; --a3: #60a5fa; --a4: #c084fc; --spin: 4s; }
+      body[data-state="responding"] { --a1: #60a5fa; --a2: #a78bfa; --a3: #f472b6; --a4: #22d3ee; --spin: 7s; }
+      @keyframes aura-rotate { to { transform: rotate(360deg); } }
+      @media (prefers-reduced-motion: reduce) { #aura i { animation: none; } }
       /* Glow around exact controls or words that the answer is about. */
       #highlights { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; }
       .hl {
@@ -55,6 +71,7 @@
     </style>
   </head>
   <body>
+    <div id="aura"><i></i></div>
     <canvas id="trail"></canvas>
     <div id="highlights"></div>
     <div id="buddy" data-state="idle">

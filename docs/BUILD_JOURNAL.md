@@ -585,3 +585,24 @@ Per app (control list): Paint 4 of 6, Control Panel 6 of 6, Edge 6 of 6. Screens
 **Not verified.** Vaguer questions; apps with partial accessibility trees (browsers other than Edge, Electron apps); word-level highlighting (`[HIGHLIGHT]`) accuracy, which this test does not exercise; a second monitor.
 
 **Files.** `docs/measurements/realapp-uia-vs-screenshot.json` (numbers and control names only, no screenshots), `realapp-latest.json`, `realapp-NEGATIVE-CONTROL.json`.
+
+## Phase 14 - Glass look and the Siri-style edge light (issues #12 and #13)
+
+**Honest scope first.** Apple's "Liquid Glass" bends the light behind it (refraction). Windows and Electron cannot do that. What is built is a close approximation in the same spirit: translucent windows with Windows' own acrylic blur of whatever is behind them, layered gradients, a bright top edge, and a soft light around the screen edge that follows what AltFun is doing.
+
+**Glass panel and answer pop-up (#12).**
+- Windows 11 22H2 (build 22621) and later: the windows get Electron's `backgroundMaterial: "acrylic"` with a transparent background; main tells the page `?glass=1` and the page switches its glass styling on. Anything older keeps the solid dark background it always had (the decision is a pure function with tests: build numbers 22621 and up, never Windows 10, never off Windows, garbage means no).
+- Cards get a gradient fill, a one-pixel bright top edge and a soft shadow; inputs are darker wells; the primary button is a lit gradient.
+- While an answer is being prepared or written, a thin multicolour light moves along the top of the pop-up (it stops for people who asked their system for reduced motion).
+- Seen, not just coded: I rendered the real built panel and pop-up pages with acrylic in a scratch window and looked at the picture of those two windows (the capture was cropped to them and deleted).
+
+**Edge light (#13).**
+- A very large colour wheel rotates behind a mask that shows only the screen edges; colours depend on state (listening: green to blue, thinking: purple and pink, speaking: blue, purple and pink). Only the rotation uses the graphics card's compositor.
+- Brightness is a pure function (`auraTarget`): off when idle, paused, or on a monitor the cursor is not on; while listening it follows your voice (calm glow when quiet, full when loud); thinking steady, speaking gentler. It eases toward the target so it fades instead of flickering.
+- Click-through and hidden from screen capture like the rest of the overlay.
+
+**Measured cost on this machine** (integrated graphics, 1536x864 at 125%, the self-test's own windows only): everything AltFun runs, in percent of one CPU core: edge light off 5.9%; listening 8.8%; thinking 7.7%. So the light costs about 2 to 3% of one core, nearly all of it in the GPU process. Not measured: a 4K display, a discrete GPU, battery impact.
+
+**Tested.** 7 new tests (535 total): acrylic decision and window options; edge-light brightness for every state, clamping of odd levels, easing settles exactly. The look itself is judged by eye (pictures inspected), not by tests.
+
+**Not verified.** The pop-up's glass on Windows 10 / older Windows 11 (fallback path is simple but not seen on that hardware), 4K, and whether people find the edge light too strong: it is the first thing to tone down if so (one constant in the mask).
