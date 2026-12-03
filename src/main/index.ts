@@ -23,6 +23,7 @@ import { refineByZoom } from "./pointing/zoomRefine";
 import { createVoiceProbe } from "./devtools/voiceTest";
 import { SelectionService } from "./ask/selectionService";
 import { chordNeedsSystemMenuBlock, createSystemMenuBlocker, type SystemMenuBlocker } from "./keys/blocker";
+import { DEFAULT_GESTURE_TIMINGS } from "./keys/gestures";
 import { KeyboardController, createWindowsKeyReader } from "./keys/keyboard";
 import { runAskTest } from "./devtools/askTest";
 import { runKeyProbe } from "./keys/probe";
@@ -246,14 +247,23 @@ async function start(): Promise<void> {
   if (keyReader) {
     try {
       const chord = parseChord(config.holdKeys);
-      keyboard = new KeyboardController(chord, keyReader, {
-        onGesture: (gesture) => {
-          if (gesture === "hold-start") companion.beginPushToTalk();
-          else if (gesture === "hold-end") companion.endPushToTalk();
-          else if (gesture === "hold-cancel") companion.cancelPushToTalk();
-          else companion.toggleHandsFree();
+      keyboard = new KeyboardController(
+        chord,
+        keyReader,
+        {
+          onGesture: (gesture) => {
+            if (gesture === "hold-start") companion.beginPushToTalk();
+            else if (gesture === "hold-end") companion.endPushToTalk();
+            else if (gesture === "hold-cancel") companion.cancelPushToTalk();
+            else if (gesture === "arm") companion.armMicrophone();
+            else if (gesture === "disarm") companion.disarmMicrophone();
+            else companion.toggleHandsFree();
+          },
         },
-      });
+        // Open the microphone once the key has been held alone for 150 ms (a tap is shorter), well before
+        // the 350 ms hold is confirmed, so the first words are not lost to start-up time.
+        { ...DEFAULT_GESTURE_TIMINGS, armMs: 150 },
+      );
       config.holdKeysLabel = chord.label;
       if (!config.paused) keyboard.start();
     } catch (error) {

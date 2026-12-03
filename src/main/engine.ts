@@ -74,6 +74,20 @@ export class EngineBridge {
     this.engineWindow.webContents.send(Channels.engineStartListening, { sessionId });
   }
 
+  /**
+   * The talk key has been held alone for a moment: open the microphone now, ahead of the confirmed hold, so
+   * recording starts without waiting. Frames are kept in memory only; the engine drops them again on
+   * disarm (or by itself after a few seconds) if no recording follows.
+   */
+  arm(): void {
+    this.engineWindow.webContents.send(Channels.engineArm);
+  }
+
+  /** The key press turned out not to be a request to talk: release the armed microphone. */
+  disarm(): void {
+    this.engineWindow.webContents.send(Channels.engineDisarm);
+  }
+
   /** Stops the microphone; the engine then sends `engineRecordingReady`. */
   stopListening(): void {
     this.engineWindow.webContents.send(Channels.engineStopListening);
