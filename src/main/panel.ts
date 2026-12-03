@@ -1,4 +1,5 @@
 import { BrowserWindow, screen, type Tray } from "electron";
+import { glassWindowOptions, supportsAcrylic } from "./glass";
 
 const PANEL_WIDTH = 340;
 const PANEL_HEIGHT = 640;
@@ -13,6 +14,7 @@ export class PanelWindow {
   private lastHiddenAt = 0;
 
   constructor(preloadScriptPath: string, panelHtmlPath: string, private readonly tray: Tray) {
+    const glass = supportsAcrylic(process.getSystemVersion());
     this.window = new BrowserWindow({
       width: PANEL_WIDTH,
       height: PANEL_HEIGHT,
@@ -22,11 +24,11 @@ export class PanelWindow {
       skipTaskbar: true,
       alwaysOnTop: true,
       fullscreenable: false,
-      backgroundColor: "#16181d",
+      ...glassWindowOptions(glass),
       webPreferences: { preload: preloadScriptPath, contextIsolation: true, sandbox: true },
     });
     this.window.setContentProtection(true);
-    void this.window.loadFile(panelHtmlPath);
+    void this.window.loadFile(panelHtmlPath, glass ? { query: { glass: "1" } } : undefined);
     this.window.on("blur", () => this.hide());
   }
 
