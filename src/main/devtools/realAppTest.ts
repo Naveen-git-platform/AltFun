@@ -7,7 +7,9 @@ import type { AppConfig } from "../config";
 import { wipeCapturePixels } from "../pointing/zoomRefine";
 import { createProviders } from "../providers/registry";
 import { formatSummary, scoreAttempt, summarize, type Attempt, type Target } from "./pointScoring";
+import { UiaService, launchPowerShellHelper } from "../pointing/uiaService";
 import { VARIANTS, measureOnCapture } from "./pointTest";
+import { emptyControlAnswerStats, type ControlAnswerStats } from "./uiaPrediction";
 import { selectTargets, stableTargets, type UiaElement } from "./realAppTargets";
 
 /**
@@ -155,6 +157,7 @@ export async function runRealAppTest(config: AppConfig, options: RealAppTestOpti
     apps: [] as unknown[],
   };
   const allAttempts: Record<string, Attempt[]> = {};
+  const controlStats: Record<string, ControlAnswerStats> = {};
   const perTarget: Array<Record<string, unknown>> = [];
 
   try {
@@ -199,6 +202,13 @@ export async function runRealAppTest(config: AppConfig, options: RealAppTestOpti
           continue;
         }
 
+        // The control list AltFun itself would send for this window (the same helper, taken like at key release).
+        const wantsControls = options.variantIds.some((id) => VARIANTS[id]?.useControls);
+        const uiaService = new UiaService(launchPowerShellHelper, process.pid);
+        const controls = wantsControls ? await uiaService.snapshot(8000) : null;
+        uiaService.dispose();
+        if (wantsControls) console.log(`  AltFun's control list for this window: ${controls ? controls.elements.length + " controls" : "none (the uia variant falls back to the screenshot)"}.`);
+
         const captures = await captureAllScreens({ retainPixels: true });
         try {
           const after = await uia.list(spec.titleLike);
@@ -209,8 +219,13 @@ export async function runRealAppTest(config: AppConfig, options: RealAppTestOpti
             const providers = createProviders({ ...config, geminiChatModel: model });
             for (const variantId of options.variantIds) {
               const variant = VARIANTS[variantId];
-              const attempts = await measureOnCapture(providers.chat, variant, captures[0], targets, options.offsetPx);
+              const stats = emptyControlAnswerStats();
+              const attempts = await measureOnCapture(providers.chat, variant, captures[0], targets, options.offsetPx, variant.useControls ? { snapshot: controls, stats } : null);
               const key = `${model}|${variant.id}`;
+              if (variant.useControls) {
+                const total = (controlStats[key] ??= emptyControlAnswerStats());
+                for (const name of Object.keys(stats) as Array<keyof ControlAnswerStats>) total[name] += stats[name];
+              }
               (allAttempts[key] ??= []).push(...attempts);
               const failures = attempts.filter((attempt) => attempt.failure).length;
               console.log("\n" + formatSummary(`${spec.name} / ${variant.id} / ${model}`, summarize(attempts), failures));
@@ -248,7 +263,11 @@ export async function runRealAppTest(config: AppConfig, options: RealAppTestOpti
       const failures = attempts.filter((attempt) => attempt.failure).length;
       console.log("\n" + formatSummary(`ALL APPS by app / ${variant} / ${model}`, summarize(byApp), failures));
       console.log("\n" + formatSummary(`ALL APPS by size / ${variant} / ${model}`, summarize(bySize), failures));
-      totals.push({ model, variant, byApp: summarize(byApp), bySize: summarize(bySize), failures });
+      const answers = controlStats[key];
+      if (answers) {
+        console.log(`How the model answered with the control list (${variant}): ${JSON.stringify(answers)}`);
+      }
+      totals.push({ model, variant, byApp: summarize(byApp), bySize: summarize(bySize), failures, ...(answers ? { controlAnswers: answers } : {}) });
     }
     if (options.dry) return;
     report.totals = totals;

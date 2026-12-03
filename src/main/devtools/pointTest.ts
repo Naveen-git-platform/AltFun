@@ -10,6 +10,9 @@ import type { ChatProvider } from "../providers/types";
 import { boxCentreInPixels, screenshotPointToDisplayLocal, type Point } from "../../shared/geometry";
 import { COMPANION_SYSTEM_PROMPT } from "../../shared/prompt";
 import { parsePointTag } from "../../shared/pointTag";
+import { elementListBlock } from "../pointing/uiaPrompt";
+import type { UiaSnapshot } from "../pointing/uiaProtocol";
+import { targetCentre, type ControlAnswerStats } from "./uiaPrediction";
 import { formatSummary, summarize, type Attempt, type Target } from "./pointScoring";
 import { READ_TARGET_RECTS_SCRIPT, attachTruth, buildTestPageHtml } from "./testPage";
 
@@ -18,7 +21,9 @@ import { READ_TARGET_RECTS_SCRIPT, attachTruth, buildTestPageHtml } from "./test
  * model and the code AltFun really runs, against a page whose element positions are known exactly.
  *
  *   box      the first answer only: a 0-1000 box on the 1280 px screenshot, aimed at its centre
- *   shipped  what the app does: that box, then a close-up second look at full resolution
+ *   shipped  the box, then a close-up second look at full resolution (the screenshot-only route)
+ *   uia      what the app does with Windows' control list (real-app test only): the model may name a
+ *            control number and the arrow lands on that control exactly; box + close-up are the fallback
  *
  * (The earlier comparison of pixel coordinates, bigger screenshots and zoom sizes is kept as
  * numbers in docs/measurements; those variants were removed once the winner shipped.)
@@ -30,11 +35,14 @@ export interface Variant {
   description: string;
   /** Also run the close-up second look, exactly as the app does. */
   refine: boolean;
+  /** Send Windows' numbered control list with the question (needs a control snapshot; real-app test only). */
+  useControls?: boolean;
 }
 
 export const VARIANTS: Record<string, Variant> = {
   box: { id: "box", description: "first answer only: box centre on the 1280 px screenshot", refine: false },
-  shipped: { id: "shipped", description: "what the app does: box, then close-up at full resolution", refine: true },
+  shipped: { id: "shipped", description: "screenshot only: box, then close-up at full resolution", refine: true },
+  uia: { id: "uia", description: "with Windows' control list: exact control if named, else box + close-up", refine: true, useControls: true },
 };
 
 const sleep = (milliseconds: number) => new Promise((resolve) => setTimeout(resolve, milliseconds));
@@ -147,8 +155,11 @@ export async function measureOnCapture(
   shot: ScreenCapture,
   targets: Target[],
   offsetPx: number,
+  /** The window's control list for the `uia` variant, and a tally of how the model answered. */
+  controls: { snapshot: UiaSnapshot | null; stats: ControlAnswerStats } | null = null,
 ): Promise<Attempt[]> {
   const chat = withRetries(rawChat);
+  const controlList = variant.useControls ? elementListBlock(controls?.snapshot ?? null) : null;
   const shotSize = { width: shot.screenshotWidth, height: shot.screenshotHeight };
   const label = `${shot.label} (image dimensions: ${shot.screenshotWidth}x${shot.screenshotHeight} pixels)`;
   const attempts: Attempt[] = [];
@@ -162,11 +173,23 @@ export async function measureOnCapture(
           images: [{ jpegBase64: shot.jpegBase64, label }],
           systemPrompt: COMPANION_SYSTEM_PROMPT,
           history: [],
-          userPrompt: target.question,
+          userPrompt: controlList ? `${target.question}\n\n${controlList}` : target.question,
         });
         const parsed = parsePointTag(reply);
         let predicted: Point | null = null;
-        if (parsed.box) {
+        const stats = controls?.stats;
+        if (variant.useControls && stats) stats.asked++;
+        const exact = variant.useControls ? targetCentre(controls?.snapshot ?? null, parsed.elementId) : null;
+        if (exact) {
+          // The SAME conversion the app uses for UI Automation answers: physical pixels to screen DIPs.
+          const dip = screen.screenToDipPoint(exact);
+          predicted = { x: dip.x + offsetPx, y: dip.y + offsetPx };
+          if (stats) stats.usedTarget++;
+        } else if (parsed.box) {
+          if (variant.useControls && stats) {
+            stats.usedBox++;
+            if (parsed.elementId !== null) stats.inventedNumber++;
+          }
           // The SAME mapping the app uses to place the arrow.
           const local = screenshotPointToDisplayLocal(boxCentreInPixels(parsed.box, shotSize), shotSize, shot.displayBounds);
           predicted = { x: shot.displayBounds.x + local.x, y: shot.displayBounds.y + local.y };
@@ -186,6 +209,9 @@ export async function measureOnCapture(
             }
           }
           predicted = { x: predicted.x + offsetPx, y: predicted.y + offsetPx };
+        } else if (variant.useControls && stats) {
+          stats.noAnswer++;
+          if (parsed.elementId !== null) stats.inventedNumber++;
         }
         attempts.push({ target, predicted, latencyMs: Date.now() - startedAt });
         if (process.argv.includes("--verbose")) {

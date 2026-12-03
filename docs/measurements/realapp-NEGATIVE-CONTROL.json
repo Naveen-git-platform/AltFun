@@ -1,0 +1,144 @@
+{
+  "measuredAt": "2026-12-03T12:38:58.071Z",
+  "display": {
+    "x": 0,
+    "y": 0,
+    "width": 1536,
+    "height": 864,
+    "scaleFactor": 1.25
+  },
+  "offsetPx": 60,
+  "apps": [
+    {
+      "app": "ControlPanel",
+      "controlsFound": 34,
+      "targets": 4
+    }
+  ],
+  "totals": [
+    {
+      "model": "gemini-3.5-flash-lite",
+      "variant": "uia",
+      "byApp": [
+        {
+          "group": "ControlPanel",
+          "attempts": 4,
+          "answeredRate": 0.75,
+          "hitRate": 0,
+          "lenientHitRate": 0,
+          "medianPx": 84.85280942654855,
+          "p90Px": 84.8528146055532,
+          "medianLatencyMs": 6413
+        },
+        {
+          "group": "ALL",
+          "attempts": 4,
+          "answeredRate": 0.75,
+          "hitRate": 0,
+          "lenientHitRate": 0,
+          "medianPx": 84.85280942654855,
+          "p90Px": 84.8528146055532,
+          "medianLatencyMs": 6413
+        }
+      ],
+      "bySize": [
+        {
+          "group": "small",
+          "attempts": 2,
+          "answeredRate": 1,
+          "hitRate": 0,
+          "lenientHitRate": 0,
+          "medianPx": 84.85280834758947,
+          "p90Px": 84.85280921075673,
+          "medianLatencyMs": 8259
+        },
+        {
+          "group": "medium",
+          "attempts": 2,
+          "answeredRate": 0.5,
+          "hitRate": 0,
+          "lenientHitRate": 0,
+          "medianPx": 84.85281590030438,
+          "p90Px": 84.85281590030438,
+          "medianLatencyMs": 6413
+        },
+        {
+          "group": "ALL",
+          "attempts": 4,
+          "answeredRate": 0.75,
+          "hitRate": 0,
+          "lenientHitRate": 0,
+          "medianPx": 84.85280942654855,
+          "p90Px": 84.8528146055532,
+          "medianLatencyMs": 6413
+        }
+      ],
+      "failures": 0,
+      "controlAnswers": {
+        "asked": 4,
+        "usedTarget": 3,
+        "usedBox": 0,
+        "inventedNumber": 0,
+        "noAnswer": 1
+      }
+    }
+  ],
+  "targets": [
+    {
+      "app": "ControlPanel",
+      "variant": "uia",
+      "target": "ControlPanel:Review your computer's status",
+      "group": "ControlPanel/small",
+      "size": [
+        162,
+        16
+      ],
+      "answered": true,
+      "hit": false,
+      "distancePx": 85,
+      "failed": false
+    },
+    {
+      "app": "ControlPanel",
+      "variant": "uia",
+      "target": "ControlPanel:Adjust your computer's settings",
+      "group": "ControlPanel/medium",
+      "size": [
+        226,
+        58
+      ],
+      "answered": true,
+      "hit": false,
+      "distancePx": 85,
+      "failed": false
+    },
+    {
+      "app": "ControlPanel",
+      "variant": "uia",
+      "target": "ControlPanel:Add a device",
+      "group": "ControlPanel/small",
+      "size": [
+        73,
+        16
+      ],
+      "answered": true,
+      "hit": false,
+      "distancePx": 85,
+      "failed": false
+    },
+    {
+      "app": "ControlPanel",
+      "variant": "uia",
+      "target": "ControlPanel:View by:",
+      "group": "ControlPanel/medium",
+      "size": [
+        58,
+        58
+      ],
+      "answered": false,
+      "hit": false,
+      "distancePx": null,
+      "failed": false
+    }
+  ]
+}
