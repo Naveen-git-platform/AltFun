@@ -44,6 +44,9 @@ export interface Harness {
   /** Every value savePaused() was called with, and every onPausedChanged() notification. */
   pausedSaved: boolean[];
   pausedChanged: boolean[];
+  /** Every highlight the overlay was asked to draw, and how many times highlights were cleared. */
+  highlights: Array<{ displayId: number; rects: Array<{ x: number; y: number; width: number; height: number }> }>;
+  highlightClears: number[];
   captureCalls: () => number;
   /** The id Companion gave the most recent recording session. */
   lastSessionId: () => number;
@@ -70,6 +73,8 @@ export function makeHarness(
   const chatCalls: StreamChatRequest[] = [];
   const speakCalls: EngineSpeakRequest[] = [];
   const points: Harness["points"] = [];
+  const highlights: Array<{ displayId: number; rects: Array<{ x: number; y: number; width: number; height: number }> }> = [];
+  const highlightClears: number[] = [];
   const engineLog: string[] = [];
   const buddyVisibility: boolean[] = [];
   const selectionLog: string[] = [];
@@ -154,6 +159,8 @@ export function makeHarness(
       points.push({ displayId, command });
       return true;
     },
+    highlight: (displayId, rects) => highlights.push({ displayId, rects }),
+    clearHighlight: () => void highlightClears.push(1),
     isPointing: false,
   };
   const engine: EnginePort = {
@@ -209,6 +216,8 @@ export function makeHarness(
     chatCalls,
     speakCalls,
     points,
+    highlights,
+    highlightClears,
     engineLog,
     buddyVisibility,
     pausedSaved,

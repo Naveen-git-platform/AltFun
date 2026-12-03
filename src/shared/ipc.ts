@@ -15,6 +15,8 @@ export const Channels = {
   overlayVisible: "overlay:visible",
   overlayCancelPoint: "overlay:cancel-point",
   overlayTrailMode: "overlay:trail-mode",
+  overlayHighlight: "overlay:highlight",
+  overlayClearHighlight: "overlay:clear-highlight",
   // overlay -> main
   overlayPointFinished: "overlay:point-finished",
 
@@ -78,6 +80,11 @@ export interface OverlayCursorUpdate {
 }
 
 /** main -> overlay: a point command, numbered so a stale "finished" can be told from the current one. */
+/** Rectangles to glow around on one display, in that display's own coordinates. */
+export interface OverlayHighlightCommand {
+  rects: Array<{ x: number; y: number; width: number; height: number }>;
+}
+
 export interface OverlayPointCommand extends PointCommand {
   sequence: number;
 }
