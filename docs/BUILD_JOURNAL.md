@@ -470,3 +470,7 @@ That is 65% lower. About 350 ms of it is the hold wait, which is by design. The 
 **Honest limits.** The spoken-phrase accuracy test was not re-run (it needs a person speaking, and nobody was present when I started it once by mistake: all six phrases came back empty, which is what no speech should give, and I restored the earlier results file). One laptop microphone, one machine, n = 7.
 
 **Lesson (bug log row Q fixed):** measure the pieces separately before choosing a fix. My plan assumed the microphone was slow to open; the experiment showed the audio system going cold between questions.
+
+## Phase 12B - Launch at login (issue #6)
+
+A panel toggle starts AltFun when you sign in to Windows (off by default). It uses `app.setLoginItemSettings`, so Windows itself remembers the choice and the panel shows what the system really reports; nothing new is written to AltFun settings. **Only the installed app may register itself**: run from source (`npm start`) the program is the bare Electron runtime, and registering that would open an empty Electron window at every sign-in, so the toggle is disabled there with a note. Tested with a fake of the system API (apply, read back, unsupported when run from source with a check that nothing is registered, system errors do not crash). The real registry effect can only be verified on the installed build (issue #17).
