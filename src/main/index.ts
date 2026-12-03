@@ -25,6 +25,7 @@ import { createVoiceProbe } from "./devtools/voiceTest";
 import { SelectionService } from "./ask/selectionService";
 import { chordNeedsSystemMenuBlock, createSystemMenuBlocker, type SystemMenuBlocker } from "./keys/blocker";
 import { LaunchAtLogin } from "./loginItem";
+import { physicalRectToDisplayLocal } from "./pointing/uiaCoordinates";
 import { launchPowerShellHelper, UiaService } from "./pointing/uiaService";
 import { electronCipher, electronKeyFile } from "./keys/keyFile";
 import { describeKeyStatus, isPlausibleApiKey, KeyStore, type StoredKeyName } from "./keys/keyStore";
@@ -225,17 +226,8 @@ async function start(): Promise<void> {
     uiaMap: {
       snapshot: () => uia.snapshot(1500),
       findText: (phrase) => uia.findText(phrase),
-      toDisplayLocal: (rect) => {
-        // UI Automation reports physical pixels; the overlay works in display-local DIPs.
-        const topLeft = screen.screenToDipPoint({ x: rect.x, y: rect.y });
-        const bottomRight = screen.screenToDipPoint({ x: rect.x + rect.width, y: rect.y + rect.height });
-        const dip = { x: topLeft.x, y: topLeft.y, width: bottomRight.x - topLeft.x, height: bottomRight.y - topLeft.y };
-        const display = screen.getDisplayNearestPoint({ x: dip.x + dip.width / 2, y: dip.y + dip.height / 2 });
-        return {
-          displayId: display.id,
-          rect: { x: dip.x - display.bounds.x, y: dip.y - display.bounds.y, width: dip.width, height: dip.height },
-        };
-      },
+      // UI Automation reports physical pixels; the overlay works in display-local DIPs.
+      toDisplayLocal: (rect) => physicalRectToDisplayLocal(screen, rect),
     },
     refinePoint: (input) => refineByZoom({ ...input, encodeJpeg: selectionDependencies.encodeJpeg }),
     selection,
