@@ -51,6 +51,13 @@
       .keyrow .line button { flex: none; width: 78px; }
       button.link { flex: none; background: none; color: #60a5fa; padding: 4px 0; font-weight: 600; font-size: 11px; margin-right: 12px; }
       #keyMessage { margin-top: 6px; font-size: 12px; min-height: 16px; user-select: text; }
+      .hk { display: flex; align-items: center; gap: 6px; padding: 5px 0; border-top: 1px solid var(--line); }
+      .hk:first-child { border-top: 0; }
+      .hk .name { flex: 1; }
+      .hk kbd { min-width: 54px; text-align: center; }
+      .hk kbd.capturing { border-color: var(--blue); color: #93c5fd; }
+      .hk button { flex: none; padding: 3px 9px; font-size: 11px; }
+      #hotkeyMessage { margin-top: 6px; font-size: 12px; min-height: 16px; user-select: text; }
     </style>
   </head>
   <body>
@@ -76,6 +83,12 @@
       <div class="row"><button id="ask">Ask</button></div>
       <div id="reply" class="muted" style="margin-top: 8px"></div>
       <div id="error"></div>
+    </div>
+
+    <div class="card" id="hotkeysCard">
+      <div class="muted" style="margin-bottom:4px">Shortcuts</div>
+      <div id="hotkeyRows"></div>
+      <div id="hotkeyMessage" class="muted"></div>
     </div>
 
     <div class="card" id="keysCard">

@@ -489,3 +489,17 @@ A panel toggle starts AltFun when you sign in to Windows (off by default). It us
 - The real Windows encryption was checked separately in Electron with a fake key: available, round trip correct, plaintext not found in the ciphertext.
 
 **Not verified.** Saving a real key through the panel (it would need your key typed into the window; the unit tests cover the logic with fakes) and Windows accounts where DPAPI is unavailable (the app then refuses to save and says why).
+
+## Phase 12D - Customizable shortcuts for every feature (issue #4)
+
+**Problem.** Talk and ask keys were fixed (or changed by editing environment variables and restarting); pause had no shortcut.
+
+**Design.**
+- `HotkeyManager` owns the keyboard watchers for three shortcuts (talk, circle-and-ask, pause) and can replace them while the app runs. It replaces the controller code that used to be written inline in `index.ts`. Pausing still switches talk and ask off completely, but the pause shortcut keeps running so it can resume.
+- The panel records a shortcut by collecting the pressed keys (`KeyboardEvent.code`) and sending the resulting text to the main process; `chordTextFromCodes` (pure) builds the text, `checkHotkey` (pure) decides whether it is allowed. The window is not trusted: main validates again, checks the sender and the length.
+- Rules (AltFun only watches keys, it does not swallow them, so a shared shortcut would fire AltFun at the wrong moment): no Windows key; no Alt+Tab or Alt+F4; a typing key needs Alt (so Ctrl+C or a bare D can never trigger AltFun); modifier-only shortcuts only Alt or Ctrl+Alt (Alt+Shift and Ctrl+Shift switch the keyboard layout); function keys may stand alone; no two features on the same keys; only Talk cannot be switched off. Pause is off by default so no surprise global shortcut appears.
+- Persisted in settings; precedence panel choice > environment variable > default, the same order as the chat-provider choice.
+
+**Tested.** 15 new tests: rules (accepts, refuses, duplicates in any order or case, optional vs required), key capture mapping and a round trip into the rules, and the manager with a hand-driven keyboard: labels, an invalid shortcut is reported not thrown, replacing a shortcut makes the old keys stop working and the new ones start, pause switches talk off while the pause key still works. Negative control: removing the "typing key needs Alt" rule fails the refusal test. Doctor still passes (16 of 16) and the self-test renders the new card.
+
+**Not verified.** Clicking Change in the live panel and pressing real keys (the key-recording logic is tested, the click path is not); Alt+Space as a custom shortcut on keyboards where it is reserved by the layout.

@@ -31,6 +31,8 @@ npm start
 
 A blue pointer appears next to your cursor and a tray icon appears. Click the tray icon for the panel.
 
+**Changing the shortcuts:** the panel's **Shortcuts** card lists Talk, Circle and ask, and Pause / resume (off until you choose one). Press **Change**, hold the keys you want, let go. Changes apply at once and are remembered. AltFun only watches the keyboard, so it refuses shortcuts that would fire while you type or clash with other programs: anything with the Windows key, Alt+Tab, Alt+F4, a typing key without Alt (so `Ctrl+C` and `D` are refused, `Alt+D` and `Ctrl+Alt+D` are fine), modifier-only shortcuts other than Alt or Ctrl+Alt, and two features on the same keys. Function keys may be used alone. A shortcut chosen in the panel wins over `ALTFUN_HOLD_KEYS` / `ALTFUN_ASK_KEYS`.
+
 **Adding a key without editing files:** open the panel and paste a key into the **Google AI Studio** (and, optionally, **OpenRouter**) box, then press Save. AltFun asks the provider whether it accepts the key (a wrong key is not saved), then stores it **encrypted by Windows for your account only** (`keys.bin` in AltFun's data folder, never plain text). A key set as an environment variable or in `.env` still wins over a saved one. If Windows cannot encrypt for your account, AltFun refuses to save and tells you to use `.env` instead.
 
 - **Talk (hold):** hold `Alt`, speak, release to send. Needs `GEMINI_API_KEY`. Holding briefly (under about a third of a second) or using Alt for anything else (Alt+Tab, menus) does nothing.
@@ -79,7 +81,7 @@ npm run voicetest   # LIVE spoken test through your microphone (about 4 minutes;
 
 ## Status - what is and isn't verified
 
-Verified on the dev machine (Windows 11, one 1536x864 @125% display): typecheck; 460 tests; `npm run doctor`
+Verified on the dev machine (Windows 11, one 1536x864 @125% display): typecheck; 475 tests; `npm run doctor`
 (offline: 16 passed, 0 warnings, 0 failed); `npm run selftest` (including the panel switching to OpenRouter and
 listing 8 free / 327 paid vision models from OpenRouter's live public catalog).
 
