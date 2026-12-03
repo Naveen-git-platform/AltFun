@@ -81,7 +81,7 @@ npm run voicetest   # LIVE spoken test through your microphone (about 4 minutes;
 
 ## Status - what is and isn't verified
 
-Verified on the dev machine (Windows 11, one 1536x864 @125% display): typecheck; 526 tests; `npm run doctor`
+Verified on the dev machine (Windows 11, one 1536x864 @125% display): typecheck; 528 tests; `npm run doctor`
 (offline: 17 passed, 0 warnings, 0 failed); `npm run selftest` (including the panel switching to OpenRouter and
 listing 8 free / 327 paid vision models from OpenRouter's live public catalog).
 
