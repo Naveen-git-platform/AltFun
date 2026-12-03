@@ -77,8 +77,8 @@ npm run voicetest   # LIVE spoken test through your microphone (about 4 minutes;
 
 ## Status - what is and isn't verified
 
-Verified on the dev machine (Windows 11, one 1536x864 @125% display): typecheck; 422 tests; `npm run doctor`
-(offline: 15 passed, 1 warning, 0 failed; the warning is the slow microphone start described below); `npm run selftest` (including the panel switching to OpenRouter and
+Verified on the dev machine (Windows 11, one 1536x864 @125% display): typecheck; 441 tests; `npm run doctor`
+(offline: 16 passed, 0 warnings, 0 failed); `npm run selftest` (including the panel switching to OpenRouter and
 listing 8 free / 327 paid vision models from OpenRouter's live public catalog).
 
 **Verified live with real keys:** `npm run doctor -- --live --spend` passed a streamed Gemini chat, a Gemini text-to-speech then
@@ -86,7 +86,7 @@ speech-to-text round trip (it heard "testing one two three" back) and an OpenRou
 
 **Pointing (measured, `npm run pointtest`, one model, one day):** on a made-up page with known element positions the arrow lands on the target **90%** of the time with a median error of 1 px (41 targets; the first answer alone gets 68%, and the old pixel-coordinate method got about 2%). Words in paragraphs are still weak (only 10 measured). A pointing reply takes about 7 s to place the arrow because it is two model calls.
 
-**Microphone (measured with a real spoken test, `npm run voicetest`):** with the cue given once the mic is live, 4 of 6 phrases were transcribed perfectly, 1 had one wrong word, 1 came back empty; hands-free (double-tap to start and end) was perfect; a quick tap and a silent hold are correctly ignored. **Known problem: after you press the key, the mic takes about 1.5 s to start recording (range 1.1-2.6 s), so words spoken straight away are lost.** Pause for a moment after pressing; a fix is described in docs/BUILD_JOURNAL.md (Phase 11c). One speaker, one laptop microphone, six phrases.
+**Microphone (measured with a real spoken test, `npm run voicetest`):** with the cue given once the mic is live, 4 of 6 phrases were transcribed perfectly, 1 had one wrong word, 1 came back empty; hands-free (double-tap to start and end) was perfect; a quick tap and a silent hold are correctly ignored. **Start-up delay (fixed in issue #3):** press to first audio took a median of 1.76 s (1.31 to 2.20 s, 7 presses with pauses of 3 to 20 s) and now takes a median of 0.62 s (0.57 to 0.78 s, same schedule). The accuracy numbers in this paragraph were measured before that change. One speaker, one laptop microphone, six phrases.
 
 **Multi-monitor:** the logic is tested for six layouts (monitor left/right/above, portrait, mixed scaling, 4K at 200%), and that testing found and fixed a real bug. It has **not** been tried on a real second monitor: run `npm run displaytest` when you have one.
 
