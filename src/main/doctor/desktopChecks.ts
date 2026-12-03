@@ -5,6 +5,7 @@ import { PCM_WORKLET_SOURCE } from "../../shared/pcmWorklet";
 import { RECORDING_SAMPLE_RATE, encodePcm16Wav } from "../../shared/recording";
 import { chordNeedsSystemMenuBlock, createSystemMenuBlocker } from "../keys/blocker";
 import { createWindowsKeyReader } from "../keys/keyboard";
+import { launchPowerShellHelper, UiaService } from "../pointing/uiaService";
 import { parseChord, type Chord } from "../keys/virtualKeys";
 import type { Check } from "./framework";
 
@@ -402,6 +403,45 @@ export function systemVoiceCheck(window: BrowserWindow): Check {
         detail: `${result.voices} voices (${result.english} English, e.g. ${result.first.join(", ")}); speaking ${result.started ? "starts" : "did NOT start"}`,
         fix: result.started ? undefined : "Voices exist but speech did not start; check the Windows audio output device.",
       };
+    },
+  };
+}
+
+// ---- UI Automation (exact button and text positions) ----------------------------------------
+
+/**
+ * Starts the real UI Automation helper and asks it about whatever window is in front. It reports how long
+ * the helper took to start and how many controls it found, never their names. A warning (not a failure)
+ * when it is unavailable: AltFun then points using the screenshot alone.
+ */
+export function uiAutomationCheck(): Check {
+  return {
+    id: "desktop-uia",
+    title: "UI Automation (exact button and text positions)",
+    group: "desktop",
+    timeoutMs: 20000,
+    async run() {
+      const service = new UiaService(launchPowerShellHelper, process.pid);
+      try {
+        const startedAt = Date.now();
+        const first = await service.snapshot(8000);
+        const firstMs = Date.now() - startedAt;
+        if (first === null) {
+          return {
+            status: "warn",
+            detail: "no element map came back (no other window in front, or PowerShell/UI Automation is blocked)",
+            fix: "Bring another app (for example Notepad) to the front and run the check again. Without it AltFun points from the screenshot alone.",
+          };
+        }
+        const again = Date.now();
+        await service.snapshot(8000);
+        return {
+          status: "pass",
+          detail: `helper ready and ${first.elements.length} controls read from the front window (first request ${firstMs} ms including start-up, next ${Date.now() - again} ms)`,
+        };
+      } finally {
+        service.dispose();
+      }
     },
   };
 }

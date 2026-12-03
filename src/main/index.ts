@@ -25,6 +25,7 @@ import { createVoiceProbe } from "./devtools/voiceTest";
 import { SelectionService } from "./ask/selectionService";
 import { chordNeedsSystemMenuBlock, createSystemMenuBlocker, type SystemMenuBlocker } from "./keys/blocker";
 import { LaunchAtLogin } from "./loginItem";
+import { launchPowerShellHelper, UiaService } from "./pointing/uiaService";
 import { electronCipher, electronKeyFile } from "./keys/keyFile";
 import { describeKeyStatus, isPlausibleApiKey, KeyStore, type StoredKeyName } from "./keys/keyStore";
 import { verifyApiKey, type KeyProvider } from "./keys/keyTest";
@@ -207,6 +208,10 @@ async function start(): Promise<void> {
   const answerPopup = new AnswerPopup(preloadScriptPath, rendererFile("answer.html"));
   // `npm run voicetest` times each stage of the spoken round trip (see devtools/voiceTest.ts).
   const voiceProbe = isVoiceTest ? createVoiceProbe() : null;
+  // Windows UI Automation: exact positions of buttons and text. The helper starts now so the first question
+  // does not wait for it; if it cannot run, AltFun simply points from the screenshot alone.
+  const uia = new UiaService(launchPowerShellHelper, process.pid);
+  uia.warmUp();
   const selectionDependencies = createSelectionDependencies();
   const selection = new SelectionService(selectionDependencies);
   const companion = new Companion({
@@ -537,6 +542,7 @@ async function start(): Promise<void> {
 
   app.on("will-quit", () => {
     hotkeys?.stopAll();
+    uia.dispose();
     selection.discard();
     answerPopup.destroy();
     globalShortcut.unregisterAll();
