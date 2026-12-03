@@ -132,7 +132,7 @@ async function startRealAppTest(): Promise<void> {
     try {
       const { runRealAppTest } = await import("./devtools/realAppTest");
       await runRealAppTest(config, {
-        variantIds: (flag("variants") ?? "box,shipped").split(","),
+        variantIds: (flag("variants") ?? "shipped,uia").split(","),
         models: (flag("models") ?? config.geminiChatModel).split(","),
         perApp: Number(flag("per-app") ?? 15),
         onlyApps: flag("apps") ? flag("apps")!.split(",") : [],

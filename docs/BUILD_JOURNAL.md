@@ -544,3 +544,29 @@ A panel toggle starts AltFun when you sign in to Windows (off by default). It us
 **Tested.** 21 new tests (516 total): both tags and malformed forms; the list block (size limit, quotes made safe); the companion with a fake Windows side (list sent, not stored; exact landing point; invented number; words found and not found; Windows failing; no UIA at all; spoken flow asks at release and reuses the answer); display conversion.
 
 **Not verified.** How much more accurate this is on real apps: that measurement against Windows' own ground truth is issue #11. The model's habit of choosing [TARGET] over [BOX] when it should is also only measured there.
+
+## Phase 13D - Measured on real apps: Windows' control list vs the screenshot alone (issue #11)
+
+**Method.** `npm run realapptest -- --variants=shipped,uia` opens real apps, asks Windows UI Automation where each control is (ground truth), takes ONE screenshot per app, and asks the model "Where is <control>?" in two ways: the screenshot-only route that shipped before (box, then close-up), and the new route (the numbered control list; the model may name a control). Same model (gemini-3.5-flash-lite), same day, same screenshots, 6 questions per app.
+
+**Result (n = 18 questions: Paint 6, Control Panel 6, Edge sample page 6).**
+
+| | answered | hit | median miss | 90th percentile | median time per question |
+| --- | --- | --- | --- | --- | --- |
+| screenshot only (before) | 78% | 50% | 5 px | 687 px | 8.4 s |
+| with the control list (now) | 89% | 89% | 0 px | 0 px | 4.0 s |
+
+How the model used the list: 16 of 18 answers named a control, 0 invented a number, 2 pointed at nothing.
+Per app (control list): Paint 4 of 6, Control Panel 6 of 6, Edge 6 of 6. Screenshot only: Paint 0 of 6 (its toolbar is small icons), Control Panel 5 of 6, Edge 4 of 6.
+
+**Two honest cautions.**
+1. The control-list route's "0 px" is true by construction: Windows is both the answer and the ground truth. What the table really shows is whether the model **chose the right control from the list**, which it did 16 times out of 18. The question names the control ("Where is the Save button?"), which makes matching easy; a vaguer question ("how do I save?") is harder and is not measured.
+2. n is small (18), one model, one day, three apps. Calculator was skipped: Windows exposes only 3 of its controls, so there were too few fair targets (a reminder that some modern apps expose little to UI Automation; the screenshot route remains the fallback for them).
+
+**A benefit nobody asked for: half the time.** The control-list route needs no close-up second model call, so the median question took 4.0 s instead of 8.4 s.
+
+**Negative control.** Shifting every answer by 60 px (a deliberate error) drops the control-list hit rate to 0% with a median miss of 85 px, so the scoring can tell a right answer from a wrong one.
+
+**Not verified.** Vaguer questions; apps with partial accessibility trees (browsers other than Edge, Electron apps); word-level highlighting (`[HIGHLIGHT]`) accuracy, which this test does not exercise; a second monitor.
+
+**Files.** `docs/measurements/realapp-uia-vs-screenshot.json` (numbers and control names only, no screenshots), `realapp-latest.json`, `realapp-NEGATIVE-CONTROL.json`.

@@ -1,0 +1,706 @@
+{
+  "measuredAt": "2026-12-03T12:33:15.200Z",
+  "display": {
+    "x": 0,
+    "y": 0,
+    "width": 1536,
+    "height": 864,
+    "scaleFactor": 1.25
+  },
+  "offsetPx": 0,
+  "apps": [
+    {
+      "app": "Paint",
+      "controlsFound": 102,
+      "targets": 6
+    },
+    {
+      "app": "Calculator",
+      "skipped": "only 3 usable controls",
+      "controlsFound": 3
+    },
+    {
+      "app": "ControlPanel",
+      "controlsFound": 34,
+      "targets": 6
+    },
+    {
+      "app": "Browser",
+      "controlsFound": 17,
+      "targets": 6
+    }
+  ],
+  "totals": [
+    {
+      "model": "gemini-3.5-flash-lite",
+      "variant": "shipped",
+      "byApp": [
+        {
+          "group": "Paint",
+          "attempts": 6,
+          "answeredRate": 0.5,
+          "hitRate": 0,
+          "lenientHitRate": 0,
+          "medianPx": 724.4871959006591,
+          "p90Px": 796.9029119345867,
+          "medianLatencyMs": 6172
+        },
+        {
+          "group": "ControlPanel",
+          "attempts": 6,
+          "answeredRate": 1,
+          "hitRate": 0.8333333333333334,
+          "lenientHitRate": 1,
+          "medianPx": 2.5906588098423886,
+          "p90Px": 20.810157454635664,
+          "medianLatencyMs": 9835.5
+        },
+        {
+          "group": "Browser",
+          "attempts": 6,
+          "answeredRate": 0.8333333333333334,
+          "hitRate": 0.6666666666666666,
+          "lenientHitRate": 0.6666666666666666,
+          "medianPx": 2.873673607075224,
+          "p90Px": 287.144502750082,
+          "medianLatencyMs": 8268
+        },
+        {
+          "group": "ALL",
+          "attempts": 18,
+          "answeredRate": 0.7777777777777778,
+          "hitRate": 0.5,
+          "lenientHitRate": 0.5555555555555556,
+          "medianPx": 5.368438554008753,
+          "p90Px": 687.0732641006182,
+          "medianLatencyMs": 8444
+        }
+      ],
+      "bySize": [
+        {
+          "group": "small",
+          "attempts": 10,
+          "answeredRate": 0.7,
+          "hitRate": 0.5,
+          "lenientHitRate": 0.5,
+          "medianPx": 7.41262922315693,
+          "p90Px": 685.8671903175409,
+          "medianLatencyMs": 8157
+        },
+        {
+          "group": "medium",
+          "attempts": 8,
+          "answeredRate": 0.875,
+          "hitRate": 0.5,
+          "lenientHitRate": 0.625,
+          "medianPx": 3.324247884860576,
+          "p90Px": 310.3271624027176,
+          "medianLatencyMs": 9160.5
+        },
+        {
+          "group": "ALL",
+          "attempts": 18,
+          "answeredRate": 0.7777777777777778,
+          "hitRate": 0.5,
+          "lenientHitRate": 0.5555555555555556,
+          "medianPx": 5.368438554008753,
+          "p90Px": 687.0732641006182,
+          "medianLatencyMs": 8444
+        }
+      ],
+      "failures": 0
+    },
+    {
+      "model": "gemini-3.5-flash-lite",
+      "variant": "uia",
+      "byApp": [
+        {
+          "group": "Paint",
+          "attempts": 6,
+          "answeredRate": 0.6666666666666666,
+          "hitRate": 0.6666666666666666,
+          "lenientHitRate": 0.6666666666666666,
+          "medianPx": 0.000024414062522737368,
+          "p90Px": 0.000024414062522737368,
+          "medianLatencyMs": 3873.5
+        },
+        {
+          "group": "ControlPanel",
+          "attempts": 6,
+          "answeredRate": 1,
+          "hitRate": 1,
+          "lenientHitRate": 1,
+          "medianPx": 0.000009155273460237368,
+          "p90Px": 0.00001859338892313052,
+          "medianLatencyMs": 4644.5
+        },
+        {
+          "group": "Browser",
+          "attempts": 6,
+          "answeredRate": 1,
+          "hitRate": 1,
+          "lenientHitRate": 1,
+          "medianPx": 0.000024414062636424205,
+          "p90Px": 0.00006103515625,
+          "medianLatencyMs": 3899
+        },
+        {
+          "group": "ALL",
+          "attempts": 18,
+          "answeredRate": 0.8888888888888888,
+          "hitRate": 0.8888888888888888,
+          "lenientHitRate": 0.8888888888888888,
+          "medianPx": 0.00002441406246589395,
+          "p90Px": 0.000036716091511788116,
+          "medianLatencyMs": 4032.5
+        }
+      ],
+      "bySize": [
+        {
+          "group": "small",
+          "attempts": 10,
+          "answeredRate": 0.9,
+          "hitRate": 0.9,
+          "lenientHitRate": 0.9,
+          "medianPx": 0.00002441406240905053,
+          "p90Px": 0.000024452061613810193,
+          "medianLatencyMs": 4644.5
+        },
+        {
+          "group": "medium",
+          "attempts": 8,
+          "answeredRate": 0.875,
+          "hitRate": 0.875,
+          "lenientHitRate": 0.875,
+          "medianPx": 0.000024414062636424205,
+          "p90Px": 0.000058593750009094957,
+          "medianLatencyMs": 3899
+        },
+        {
+          "group": "ALL",
+          "attempts": 18,
+          "answeredRate": 0.8888888888888888,
+          "hitRate": 0.8888888888888888,
+          "lenientHitRate": 0.8888888888888888,
+          "medianPx": 0.00002441406246589395,
+          "p90Px": 0.000036716091511788116,
+          "medianLatencyMs": 4032.5
+        }
+      ],
+      "failures": 0,
+      "controlAnswers": {
+        "asked": 18,
+        "usedTarget": 16,
+        "usedBox": 0,
+        "inventedNumber": 0,
+        "noAnswer": 2
+      }
+    }
+  ],
+  "targets": [
+    {
+      "app": "Paint",
+      "variant": "shipped",
+      "target": "Paint:Green",
+      "group": "Paint/small",
+      "size": [
+        24,
+        24
+      ],
+      "answered": true,
+      "hit": false,
+      "distancePx": 600,
+      "failed": false
+    },
+    {
+      "app": "Paint",
+      "variant": "shipped",
+      "target": "Paint:What's new",
+      "group": "Paint/medium",
+      "size": [
+        32,
+        32
+      ],
+      "answered": false,
+      "hit": false,
+      "distancePx": null,
+      "failed": false
+    },
+    {
+      "app": "Paint",
+      "variant": "shipped",
+      "target": "Paint:Blue-grey",
+      "group": "Paint/small",
+      "size": [
+        24,
+        24
+      ],
+      "answered": false,
+      "hit": false,
+      "distancePx": null,
+      "failed": false
+    },
+    {
+      "app": "Paint",
+      "variant": "shipped",
+      "target": "Paint:Colour 2: White",
+      "group": "Paint/medium",
+      "size": [
+        36,
+        36
+      ],
+      "answered": true,
+      "hit": false,
+      "distancePx": 724,
+      "failed": false
+    },
+    {
+      "app": "Paint",
+      "variant": "shipped",
+      "target": "Paint:Red",
+      "group": "Paint/small",
+      "size": [
+        24,
+        24
+      ],
+      "answered": true,
+      "hit": false,
+      "distancePx": 815,
+      "failed": false
+    },
+    {
+      "app": "Paint",
+      "variant": "shipped",
+      "target": "Paint:Lavender",
+      "group": "Paint/small",
+      "size": [
+        24,
+        24
+      ],
+      "answered": false,
+      "hit": false,
+      "distancePx": null,
+      "failed": false
+    },
+    {
+      "app": "Paint",
+      "variant": "uia",
+      "target": "Paint:Green",
+      "group": "Paint/small",
+      "size": [
+        24,
+        24
+      ],
+      "answered": true,
+      "hit": true,
+      "distancePx": 0,
+      "failed": false
+    },
+    {
+      "app": "Paint",
+      "variant": "uia",
+      "target": "Paint:What's new",
+      "group": "Paint/medium",
+      "size": [
+        32,
+        32
+      ],
+      "answered": true,
+      "hit": true,
+      "distancePx": 0,
+      "failed": false
+    },
+    {
+      "app": "Paint",
+      "variant": "uia",
+      "target": "Paint:Blue-grey",
+      "group": "Paint/small",
+      "size": [
+        24,
+        24
+      ],
+      "answered": true,
+      "hit": true,
+      "distancePx": 0,
+      "failed": false
+    },
+    {
+      "app": "Paint",
+      "variant": "uia",
+      "target": "Paint:Colour 2: White",
+      "group": "Paint/medium",
+      "size": [
+        36,
+        36
+      ],
+      "answered": false,
+      "hit": false,
+      "distancePx": null,
+      "failed": false
+    },
+    {
+      "app": "Paint",
+      "variant": "uia",
+      "target": "Paint:Red",
+      "group": "Paint/small",
+      "size": [
+        24,
+        24
+      ],
+      "answered": false,
+      "hit": false,
+      "distancePx": null,
+      "failed": false
+    },
+    {
+      "app": "Paint",
+      "variant": "uia",
+      "target": "Paint:Lavender",
+      "group": "Paint/small",
+      "size": [
+        24,
+        24
+      ],
+      "answered": true,
+      "hit": true,
+      "distancePx": 0,
+      "failed": false
+    },
+    {
+      "app": "ControlPanel",
+      "variant": "shipped",
+      "target": "ControlPanel:Review your computer's status",
+      "group": "ControlPanel/small",
+      "size": [
+        162,
+        16
+      ],
+      "answered": true,
+      "hit": true,
+      "distancePx": 1,
+      "failed": false
+    },
+    {
+      "app": "ControlPanel",
+      "variant": "shipped",
+      "target": "ControlPanel:Adjust your computer's settings",
+      "group": "ControlPanel/medium",
+      "size": [
+        226,
+        58
+      ],
+      "answered": true,
+      "hit": true,
+      "distancePx": 3,
+      "failed": false
+    },
+    {
+      "app": "ControlPanel",
+      "variant": "shipped",
+      "target": "ControlPanel:Add a device",
+      "group": "ControlPanel/small",
+      "size": [
+        73,
+        16
+      ],
+      "answered": true,
+      "hit": true,
+      "distancePx": 0,
+      "failed": false
+    },
+    {
+      "app": "ControlPanel",
+      "variant": "shipped",
+      "target": "ControlPanel:View by:",
+      "group": "ControlPanel/medium",
+      "size": [
+        58,
+        58
+      ],
+      "answered": true,
+      "hit": false,
+      "distancePx": 34,
+      "failed": false
+    },
+    {
+      "app": "ControlPanel",
+      "variant": "shipped",
+      "target": "ControlPanel:Change account type",
+      "group": "ControlPanel/small",
+      "size": [
+        114,
+        16
+      ],
+      "answered": true,
+      "hit": true,
+      "distancePx": 7,
+      "failed": false
+    },
+    {
+      "app": "ControlPanel",
+      "variant": "shipped",
+      "target": "ControlPanel:Let Windows suggest settings",
+      "group": "ControlPanel/small",
+      "size": [
+        159,
+        16
+      ],
+      "answered": true,
+      "hit": true,
+      "distancePx": 2,
+      "failed": false
+    },
+    {
+      "app": "ControlPanel",
+      "variant": "uia",
+      "target": "ControlPanel:Review your computer's status",
+      "group": "ControlPanel/small",
+      "size": [
+        162,
+        16
+      ],
+      "answered": true,
+      "hit": true,
+      "distancePx": 0,
+      "failed": false
+    },
+    {
+      "app": "ControlPanel",
+      "variant": "uia",
+      "target": "ControlPanel:Adjust your computer's settings",
+      "group": "ControlPanel/medium",
+      "size": [
+        226,
+        58
+      ],
+      "answered": true,
+      "hit": true,
+      "distancePx": 0,
+      "failed": false
+    },
+    {
+      "app": "ControlPanel",
+      "variant": "uia",
+      "target": "ControlPanel:Add a device",
+      "group": "ControlPanel/small",
+      "size": [
+        73,
+        16
+      ],
+      "answered": true,
+      "hit": true,
+      "distancePx": 0,
+      "failed": false
+    },
+    {
+      "app": "ControlPanel",
+      "variant": "uia",
+      "target": "ControlPanel:View by:",
+      "group": "ControlPanel/medium",
+      "size": [
+        58,
+        58
+      ],
+      "answered": true,
+      "hit": true,
+      "distancePx": 0,
+      "failed": false
+    },
+    {
+      "app": "ControlPanel",
+      "variant": "uia",
+      "target": "ControlPanel:Change account type",
+      "group": "ControlPanel/small",
+      "size": [
+        114,
+        16
+      ],
+      "answered": true,
+      "hit": true,
+      "distancePx": 0,
+      "failed": false
+    },
+    {
+      "app": "ControlPanel",
+      "variant": "uia",
+      "target": "ControlPanel:Let Windows suggest settings",
+      "group": "ControlPanel/small",
+      "size": [
+        159,
+        16
+      ],
+      "answered": true,
+      "hit": true,
+      "distancePx": 0,
+      "failed": false
+    },
+    {
+      "app": "Browser",
+      "variant": "shipped",
+      "target": "Browser:Copilot menu",
+      "group": "Browser/small",
+      "size": [
+        24,
+        32
+      ],
+      "answered": false,
+      "hit": false,
+      "distancePx": null,
+      "failed": false
+    },
+    {
+      "app": "Browser",
+      "variant": "shipped",
+      "target": "Browser:Minimize",
+      "group": "Browser/medium",
+      "size": [
+        46,
+        40
+      ],
+      "answered": true,
+      "hit": true,
+      "distancePx": 3,
+      "failed": false
+    },
+    {
+      "app": "Browser",
+      "variant": "shipped",
+      "target": "Browser:Address and search bar",
+      "group": "Browser/small",
+      "size": [
+        1162,
+        24
+      ],
+      "answered": true,
+      "hit": true,
+      "distancePx": 456,
+      "failed": false
+    },
+    {
+      "app": "Browser",
+      "variant": "shipped",
+      "target": "Browser:Favorites",
+      "group": "Browser/medium",
+      "size": [
+        32,
+        32
+      ],
+      "answered": true,
+      "hit": false,
+      "distancePx": 34,
+      "failed": false
+    },
+    {
+      "app": "Browser",
+      "variant": "shipped",
+      "target": "Browser:Restore",
+      "group": "Browser/medium",
+      "size": [
+        46,
+        40
+      ],
+      "answered": true,
+      "hit": true,
+      "distancePx": 1,
+      "failed": false
+    },
+    {
+      "app": "Browser",
+      "variant": "shipped",
+      "target": "Browser:Chat",
+      "group": "Browser/medium",
+      "size": [
+        71,
+        32
+      ],
+      "answered": true,
+      "hit": true,
+      "distancePx": 0,
+      "failed": false
+    },
+    {
+      "app": "Browser",
+      "variant": "uia",
+      "target": "Browser:Copilot menu",
+      "group": "Browser/small",
+      "size": [
+        24,
+        32
+      ],
+      "answered": true,
+      "hit": true,
+      "distancePx": 0,
+      "failed": false
+    },
+    {
+      "app": "Browser",
+      "variant": "uia",
+      "target": "Browser:Minimize",
+      "group": "Browser/medium",
+      "size": [
+        46,
+        40
+      ],
+      "answered": true,
+      "hit": true,
+      "distancePx": 0,
+      "failed": false
+    },
+    {
+      "app": "Browser",
+      "variant": "uia",
+      "target": "Browser:Address and search bar",
+      "group": "Browser/small",
+      "size": [
+        1162,
+        24
+      ],
+      "answered": true,
+      "hit": true,
+      "distancePx": 0,
+      "failed": false
+    },
+    {
+      "app": "Browser",
+      "variant": "uia",
+      "target": "Browser:Favorites",
+      "group": "Browser/medium",
+      "size": [
+        32,
+        32
+      ],
+      "answered": true,
+      "hit": true,
+      "distancePx": 0,
+      "failed": false
+    },
+    {
+      "app": "Browser",
+      "variant": "uia",
+      "target": "Browser:Restore",
+      "group": "Browser/medium",
+      "size": [
+        46,
+        40
+      ],
+      "answered": true,
+      "hit": true,
+      "distancePx": 0,
+      "failed": false
+    },
+    {
+      "app": "Browser",
+      "variant": "uia",
+      "target": "Browser:Chat",
+      "group": "Browser/medium",
+      "size": [
+        71,
+        32
+      ],
+      "answered": true,
+      "hit": true,
+      "distancePx": 0,
+      "failed": false
+    }
+  ]
+}
