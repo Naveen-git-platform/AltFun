@@ -622,6 +622,18 @@ async function runSelfTest(overlays: OverlayManager, panel: PanelWindow, compani
       fs.writeFileSync(snapshotPath, snapshot);
       console.log(`SELFTEST overlay snapshot: ${snapshotPath}`);
     }
+    // The exact-control glow (issue #9): frame a made-up rectangle under the arrow and snapshot AltFun's own overlay.
+    overlays.highlight(primary.display.id, [
+      { x: primary.displayBounds.width / 2 - 140, y: primary.displayBounds.height / 2 + 40, width: 220, height: 56 },
+    ]);
+    await new Promise((resolve) => setTimeout(resolve, 700));
+    console.log(`SELFTEST highlight dom: ${await overlays.inspectOverlay(primary.display.id)}`);
+    const highlightSnapshot = await overlays.snapshotOverlay(primary.display.id);
+    if (highlightSnapshot) {
+      const highlightPath = path.join(distRoot, "selftest-highlight.png");
+      fs.writeFileSync(highlightPath, highlightSnapshot);
+      console.log(`SELFTEST highlight snapshot: ${highlightPath}`);
+    }
     await selfTestPanel(panel, companion);
     await new Promise((resolve) => setTimeout(resolve, 300));
     app.exit(0);

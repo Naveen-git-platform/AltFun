@@ -544,3 +544,18 @@ A panel toggle starts AltFun when you sign in to Windows (off by default). It us
 **Tested.** 21 new tests (516 total): both tags and malformed forms; the list block (size limit, quotes made safe); the companion with a fake Windows side (list sent, not stored; exact landing point; invented number; words found and not found; Windows failing; no UIA at all; spoken flow asks at release and reuses the answer); display conversion.
 
 **Not verified.** How much more accurate this is on real apps: that measurement against Windows' own ground truth is issue #11. The model's habit of choosing [TARGET] over [BOX] when it should is also only measured there.
+
+## Phase 13C - A glow around the exact control or words (issue #9)
+
+**What.** When the answer is a `[TARGET]` or `[HIGHLIGHT]` (an exact answer from Windows), the overlay now frames the control, or every line of the words, with a pulsing blue glow, as well as flying the arrow to it. The glow fades after 6 seconds, and any new question clears it at once. It lives in the existing overlay windows, so it is click-through, hidden from screen capture, and drawn on whichever display holds the target.
+
+**Design choices.**
+- The glow is drawn **only for exact answers**. A `[BOX]` answer is still a guess, and framing a guess would claim a precision it does not have, so it keeps the plain arrow.
+- Pure geometry (`highlightGeometry`): padded by 4 px, clipped to the screen so a control at an edge never draws off-screen, tiny or invisible rectangles dropped, at most 8 rectangles (a phrase over many lines is a handful, never hundreds).
+- Words that wrap across lines come back from UI Automation as one rectangle per line; the glow covers all that are on the arrow's display.
+
+**Seen, not just tested.** The self-test now draws a glow in AltFun's own overlay and snapshots it (it shows the frame and glow with the arrow and label next to it); the picture was inspected. Only AltFun's own window is captured, never the user's screen.
+
+**Tested.** 10 new tests (526 total): geometry; [TARGET] frames exactly that control; [HIGHLIGHT] frames every line; words spanning two displays glow only where the arrow lands; an invented number draws nothing; a [BOX] answer draws nothing; a new question clears the glow.
+
+**Not verified.** How it looks over a real, busy screen of a real app (the snapshot is on a blank background), and highlighting of words inside apps whose text UI Automation cannot see (#10 decides whether to add a screen-reading fallback).
