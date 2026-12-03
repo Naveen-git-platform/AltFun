@@ -27,6 +27,9 @@ export interface OverlayPort {
   /** While on, the overlays draw the path the cursor takes (the circle being drawn). */
   setTrailMode(isOn: boolean): void;
   pointAt(displayId: number, command: PointCommand): boolean;
+  /** Glow around exact rectangles (display-local) on one display, until cleared or it fades by itself. */
+  highlight?(displayId: number, rects: Array<{ x: number; y: number; width: number; height: number }>): void;
+  clearHighlight?(): void;
   readonly isPointing: boolean;
 }
 
@@ -737,20 +740,27 @@ export class Companion {
   private async pointAtExact(parsedReply: PointParseResult, controls: UiaSnapshot | null, signal: AbortSignal): Promise<boolean> {
     const uiaMap = this.deps.uiaMap;
     if (!uiaMap) return false;
-    let rect: PixelRect | null = null;
+    let rects: PixelRect[] = [];
     if (parsedReply.elementId !== null) {
-      rect = controls?.elements.find((element) => element.id === parsedReply.elementId)?.rect ?? null; // an invented number finds nothing
+      const control = controls?.elements.find((element) => element.id === parsedReply.elementId); // an invented number finds nothing
+      if (control) rects = [control.rect];
     } else if (parsedReply.phrase !== null) {
-      const found = await uiaMap.findText(parsedReply.phrase).catch(() => []);
-      rect = found[0] ?? null;
+      rects = await uiaMap.findText(parsedReply.phrase).catch(() => []);
     }
     if (signal.aborted) return true;
-    if (!rect) return false;
-    const local = uiaMap.toDisplayLocal(rect);
-    if (!local) return false;
-    this.deps.overlays.pointAt(local.displayId, {
-      x: local.rect.x + local.rect.width / 2,
-      y: local.rect.y + local.rect.height / 2,
+    if (rects.length === 0) return false;
+
+    const first = uiaMap.toDisplayLocal(rects[0]);
+    if (!first) return false;
+    // The arrow goes to the first rectangle; the glow covers all of them that are on the same display.
+    const sameDisplay = rects
+      .map((rect) => uiaMap.toDisplayLocal(rect))
+      .filter((local): local is NonNullable<typeof local> => local !== null && local.displayId === first.displayId)
+      .map((local) => local.rect);
+    this.deps.overlays.highlight?.(first.displayId, sameDisplay);
+    this.deps.overlays.pointAt(first.displayId, {
+      x: first.rect.x + first.rect.width / 2,
+      y: first.rect.y + first.rect.height / 2,
       label: parsedReply.label && parsedReply.label !== "none" ? parsedReply.label : null,
     });
     return true;
@@ -764,6 +774,7 @@ export class Companion {
 
   /** Aborts any in-flight request, speech or microphone session. */
   private interruptEverything(): void {
+    this.deps.overlays.clearHighlight?.(); // a new interaction removes the previous answer's glow
     this.currentRequestAbort?.abort();
     this.currentRequestAbort = null;
     this.discardAskArtifacts();

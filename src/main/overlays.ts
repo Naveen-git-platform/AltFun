@@ -3,6 +3,7 @@ import path from "node:path";
 import {
   Channels,
   type OverlayCursorUpdate,
+  type OverlayHighlightCommand,
   type OverlayPointCommand,
   type PointCommand,
   type VoiceState,
@@ -113,6 +114,23 @@ export class OverlayManager {
   setVoiceState(state: VoiceState): void {
     this.latestState = state;
     this.sendToAll(Channels.overlayState, state);
+  }
+
+  /** Glows around exact controls or words on one display (and clears any highlight on another). */
+  highlight(displayId: number, rects: OverlayHighlightCommand["rects"]): void {
+    const overlayWindow = this.overlayWindowsByDisplayId.get(displayId);
+    if (!overlayWindow || rects.length === 0) return;
+    for (const [otherId, other] of this.overlayWindowsByDisplayId) {
+      if (otherId !== displayId && !other.isDestroyed()) other.webContents.send(Channels.overlayClearHighlight);
+    }
+    this.whenOverlayReady(displayId, () => {
+      const payload: OverlayHighlightCommand = { rects };
+      if (!overlayWindow.isDestroyed()) overlayWindow.webContents.send(Channels.overlayHighlight, payload);
+    });
+  }
+
+  clearHighlight(): void {
+    this.sendToAll(Channels.overlayClearHighlight, undefined);
   }
 
   /** While on, every overlay draws the path the cursor takes (the "circle" the user is drawing). */

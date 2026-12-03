@@ -4,9 +4,11 @@ import {
   planFlight,
   type Point,
 } from "../shared/geometry";
+import { highlightRects } from "../shared/highlightGeometry";
 import {
   Channels,
   type OverlayCursorUpdate,
+  type OverlayHighlightCommand,
   type OverlayPointCommand,
   type VoiceState,
 } from "../shared/ipc";
@@ -179,6 +181,40 @@ window.altfun.on(Channels.overlayVisible, (payload) => {
 window.altfun.on(Channels.overlayPoint, (payload) => {
   void pointAt(payload as OverlayPointCommand);
 });
+
+// ---- highlight: glow around exact controls or words ------------------------------------------------
+const HIGHLIGHT_VISIBLE_MS = 6000;
+const HIGHLIGHT_FADE_MS = 500;
+const highlightLayer = document.getElementById("highlights")!;
+let highlightTimer: ReturnType<typeof setTimeout> | null = null;
+
+function clearHighlight(fade: boolean): void {
+  if (highlightTimer) clearTimeout(highlightTimer);
+  highlightTimer = null;
+  const boxes = Array.from(highlightLayer.children) as HTMLElement[];
+  if (!fade) return highlightLayer.replaceChildren();
+  for (const box of boxes) box.classList.add("leaving");
+  setTimeout(() => {
+    for (const box of boxes) box.remove();
+  }, HIGHLIGHT_FADE_MS);
+}
+
+window.altfun.on(Channels.overlayHighlight, (payload) => {
+  const command = payload as OverlayHighlightCommand;
+  if (!command || !Array.isArray(command.rects)) return;
+  clearHighlight(false);
+  for (const rect of highlightRects(command.rects, { width: window.innerWidth, height: window.innerHeight })) {
+    const box = document.createElement("div");
+    box.className = "hl";
+    box.style.left = `${rect.x}px`;
+    box.style.top = `${rect.y}px`;
+    box.style.width = `${rect.width}px`;
+    box.style.height = `${rect.height}px`;
+    highlightLayer.append(box);
+  }
+  highlightTimer = setTimeout(() => clearHighlight(true), HIGHLIGHT_VISIBLE_MS);
+});
+window.altfun.on(Channels.overlayClearHighlight, () => clearHighlight(true));
 
 // A newer point is happening on another display: stop quietly (main already knows) and let the cursor logic hide us.
 window.altfun.on(Channels.overlayCancelPoint, () => {
