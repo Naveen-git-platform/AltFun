@@ -2,6 +2,8 @@ import { app } from "electron";
 import fs from "node:fs";
 import path from "node:path";
 import { parseDotenv } from "./dotenv";
+import type { HotkeyId } from "../shared/ipc";
+import { DEFAULT_HOTKEYS } from "./keys/hotkeyRules";
 import type { StoredKeys } from "./keys/keyStore";
 import { resolveProviderConfig } from "./providerConfig";
 import type { ProviderConfig } from "./providers/types";
@@ -20,6 +22,8 @@ export interface AppConfig extends ProviderConfig {
   holdKeysLabel: string | null;
   /** Keys held to circle something with the cursor and ask about it, e.g. "Alt+Space". */
   askKeys: string;
+  /** Shortcut that pauses and resumes AltFun; empty when none is set. */
+  pauseKeys: string;
   /** Resolved label of the ask keys once the keyboard reader started; null if it is unavailable. */
   askKeysLabel: string | null;
   alwaysShowBuddy: boolean;
@@ -34,11 +38,10 @@ const DEFAULT_HOTKEY = "Control+Alt+W";
  * held Alt: Alt+Tab, Alt+F4 and menu use are ignored). Run `npm run keyprobe` to see what your
  * keyboard really sends, and set ALTFUN_HOLD_KEYS if Fn+Alt shows up as something else.
  */
-const DEFAULT_HOLD_KEYS = "Alt";
-/** Hold, circle something with the cursor, release to get an answer in a pop-up. */
-const DEFAULT_ASK_KEYS = "Alt+Space";
 
 interface PersistedSettings {
+  /** Shortcuts chosen in the panel; an empty string means the feature's shortcut is switched off. */
+  hotkeys?: Partial<Record<HotkeyId, string>>;
   alwaysShowBuddy?: boolean;
   paused?: boolean;
   chatProvider?: string;
@@ -94,9 +97,11 @@ export function loadConfig(storedKeys: StoredKeys = {}): AppConfig {
   return {
     ...resolveProviderConfig(environment, persisted),
     hotkey: environment.ALTFUN_HOTKEY?.trim() || DEFAULT_HOTKEY,
-    holdKeys: environment.ALTFUN_HOLD_KEYS?.trim() || DEFAULT_HOLD_KEYS,
+    // Shortcuts: chosen in the panel > environment variable > built-in default (same order as the provider choice).
+    holdKeys: persisted.hotkeys?.talk ?? (environment.ALTFUN_HOLD_KEYS?.trim() || DEFAULT_HOTKEYS.talk),
     holdKeysLabel: null,
-    askKeys: environment.ALTFUN_ASK_KEYS?.trim() || DEFAULT_ASK_KEYS,
+    askKeys: persisted.hotkeys?.ask ?? (environment.ALTFUN_ASK_KEYS?.trim() || DEFAULT_HOTKEYS.ask),
+    pauseKeys: persisted.hotkeys?.pause ?? DEFAULT_HOTKEYS.pause,
     askKeysLabel: null,
     alwaysShowBuddy: persisted.alwaysShowBuddy ?? true,
     paused: persisted.paused === true,

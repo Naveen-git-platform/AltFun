@@ -1,11 +1,15 @@
+import { chordTextFromCodes } from "../shared/hotkeyCapture";
 import {
   Channels,
   type DiagnosticItem,
+  type HotkeyId,
+  type HotkeyInfo,
   type KeySource,
   type ModelChoice,
   type PanelMessage,
   type ProviderReadiness,
   type SaveKeyResult,
+  type SetHotkeyResult,
 } from "../shared/ipc";
 
 const element = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -72,8 +76,103 @@ for (const provider of ["gemini", "openrouter"] as const) {
   });
 }
 
+// ---- shortcuts: click Change, press the keys, let go ----------------------------
+let lastHotkeys: Record<HotkeyId, HotkeyInfo> | null = null;
+let capturingId: HotkeyId | null = null;
+const pressedCodes = new Set<string>();
+
+function showHotkeyMessage(text: string, good: boolean): void {
+  const message = element("hotkeyMessage");
+  message.textContent = text;
+  message.className = good ? "ok" : "bad";
+}
+
+function renderHotkeys(hotkeys: Record<HotkeyId, HotkeyInfo>): void {
+  lastHotkeys = hotkeys;
+  const rows = element("hotkeyRows");
+  rows.replaceChildren();
+  for (const id of ["talk", "ask", "pause"] as const) {
+    const info = hotkeys[id];
+    const row = document.createElement("div");
+    row.className = "hk";
+    const name = document.createElement("span");
+    name.className = "name";
+    name.textContent = info.name;
+    const chord = document.createElement("kbd");
+    const capturing = capturingId === id;
+    chord.textContent = capturing ? "press keys…" : info.chord || "off";
+    chord.classList.toggle("capturing", capturing);
+    const change = document.createElement("button");
+    change.className = "secondary";
+    change.textContent = capturing ? "Cancel" : "Change";
+    change.addEventListener("click", () => (capturing ? stopCapture() : startCapture(id)));
+    row.append(name, chord, change);
+    if (info.optional && info.chord !== "") {
+      const off = document.createElement("button");
+      off.className = "secondary";
+      off.textContent = "Off";
+      off.addEventListener("click", () => void applyHotkey(id, ""));
+      row.append(off);
+    }
+    if (!info.isDefault) {
+      const reset = document.createElement("button");
+      reset.className = "secondary";
+      reset.textContent = "Reset";
+      reset.addEventListener("click", () => {
+        window.altfun.send(Channels.panelResetHotkey, id);
+        showHotkeyMessage("Back to the default.", true);
+      });
+      row.append(reset);
+    }
+    rows.append(row);
+  }
+}
+
+function startCapture(id: HotkeyId): void {
+  capturingId = id;
+  pressedCodes.clear();
+  showHotkeyMessage("Hold the keys you want, then let go. Esc cancels.", true);
+  if (lastHotkeys) renderHotkeys(lastHotkeys);
+}
+
+function stopCapture(): void {
+  capturingId = null;
+  pressedCodes.clear();
+  if (lastHotkeys) renderHotkeys(lastHotkeys);
+}
+
+async function applyHotkey(id: HotkeyId, chord: string): Promise<void> {
+  try {
+    const result = await window.altfun.invoke<SetHotkeyResult>(Channels.panelSetHotkey, { id, chord });
+    showHotkeyMessage(result.ok ? (chord === "" ? "Shortcut switched off." : "Shortcut changed.") : (result.error ?? "That shortcut cannot be used."), result.ok);
+  } catch {
+    showHotkeyMessage("Could not change the shortcut.", false);
+  }
+}
+
+window.addEventListener("keydown", (event) => {
+  if (capturingId === null) return;
+  event.preventDefault();
+  if (event.code === "Escape") return stopCapture();
+  pressedCodes.add(event.code);
+});
+window.addEventListener("keyup", (event) => {
+  if (capturingId === null) return;
+  event.preventDefault();
+  if (pressedCodes.size === 0) return;
+  const id = capturingId;
+  const chord = chordTextFromCodes(pressedCodes);
+  stopCapture();
+  if (chord === null) {
+    showHotkeyMessage("That key cannot be used in a shortcut.", false);
+    return;
+  }
+  void applyHotkey(id, chord);
+});
+
 function render(status: PanelMessage): void {
   renderKeys(status.keys);
+  renderHotkeys(status.hotkeys);
   const pill = element("pill");
   const pillState = status.paused ? "paused" : status.state;
   pill.textContent =

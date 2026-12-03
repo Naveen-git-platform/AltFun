@@ -28,8 +28,9 @@ import { LaunchAtLogin } from "./loginItem";
 import { electronCipher, electronKeyFile } from "./keys/keyFile";
 import { describeKeyStatus, isPlausibleApiKey, KeyStore, type StoredKeyName } from "./keys/keyStore";
 import { verifyApiKey, type KeyProvider } from "./keys/keyTest";
-import { DEFAULT_GESTURE_TIMINGS } from "./keys/gestures";
-import { KeyboardController, createWindowsKeyReader } from "./keys/keyboard";
+import { HotkeyManager } from "./keys/hotkeyManager";
+import { checkHotkey, DEFAULT_HOTKEYS, HOTKEY_NAMES } from "./keys/hotkeyRules";
+import { createWindowsKeyReader } from "./keys/keyboard";
 import { runAskTest } from "./devtools/askTest";
 import { runKeyProbe } from "./keys/probe";
 import { parseChord } from "./keys/virtualKeys";
@@ -50,7 +51,16 @@ import {
   openRouterCatalogCheck,
   openRouterReachabilityCheck,
 } from "./doctor/networkChecks";
-import { Channels, type DiagnosticItem, type ModelChoice, type PanelMessage, type SaveKeyResult } from "../shared/ipc";
+import {
+  Channels,
+  type DiagnosticItem,
+  type HotkeyId,
+  type HotkeyInfo,
+  type ModelChoice,
+  type PanelMessage,
+  type SaveKeyResult,
+  type SetHotkeyResult,
+} from "../shared/ipc";
 
 // esbuild emits dist/main/index.js, so renderer assets sit one level up.
 const distRoot = path.join(__dirname, "..");
@@ -192,9 +202,7 @@ async function start(): Promise<void> {
 
   const overlays = new OverlayManager(preloadScriptPath, rendererFile("overlay.html"));
   // Declared first so the Pause callback below can start/stop it.
-  let keyboard: KeyboardController | null = null;
-  let askKeyboard: KeyboardController | null = null;
-  let systemMenuBlocker: SystemMenuBlocker | null = null;
+  let hotkeys: HotkeyManager | null = null;
   let refreshTrayMenu: () => void = () => {};
   const answerPopup = new AnswerPopup(preloadScriptPath, rendererFile("answer.html"));
   // `npm run voicetest` times each stage of the spoken round trip (see devtools/voiceTest.ts).
@@ -215,16 +223,8 @@ async function start(): Promise<void> {
     saveAlwaysShowBuddy: (alwaysShowBuddy) => persistSettings({ alwaysShowBuddy }),
     savePaused: (paused) => persistSettings({ paused }),
     onPausedChanged: (paused) => {
-      // While paused nothing may react to the keyboard at all.
-      if (paused) {
-        keyboard?.stop();
-        askKeyboard?.stop();
-        systemMenuBlocker?.stop();
-      } else {
-        keyboard?.start();
-        askKeyboard?.start();
-        systemMenuBlocker?.start();
-      }
+      // While paused nothing may react to the keyboard at all (except the pause shortcut, to resume).
+      hotkeys?.setPaused(paused);
       refreshTrayMenu();
     },
     redact: createRedactor(() => [config.geminiApiKey, config.openRouterApiKey]),
@@ -249,71 +249,38 @@ async function start(): Promise<void> {
   voiceProbe?.instrumentEngine(engine);
   companion.attachEngine(engine);
 
-  // ---- push-to-talk: hold a key to talk, release to send; double-tap for hands-free ----
+  // ---- keyboard shortcuts: talk (hold / double-tap), circle and ask, pause ----
   // The Alt+Space blocker swallows Space, which hides it from Windows' key table; it reports it back here.
-  const keyReader = createWindowsKeyReader((virtualKey) => systemMenuBlocker?.isVirtualKeyHeld(virtualKey) ?? false);
+  const keyReader = createWindowsKeyReader((virtualKey) => hotkeys?.isVirtualKeyHeld(virtualKey) ?? false);
+  const currentBindings = (): Record<HotkeyId, string> => ({ talk: config.holdKeys, ask: config.askKeys, pause: config.pauseKeys });
+  /** Makes the labels the panel and the companion show match the shortcuts that are really being watched. */
+  const syncHotkeyLabels = () => {
+    config.holdKeysLabel = hotkeys?.label("talk") ?? null;
+    config.askKeysLabel = hotkeys?.label("ask") ?? null;
+  };
   if (keyReader) {
-    try {
-      const chord = parseChord(config.holdKeys);
-      keyboard = new KeyboardController(
-        chord,
-        keyReader,
-        {
-          onGesture: (gesture) => {
-            if (gesture === "hold-start") companion.beginPushToTalk();
-            else if (gesture === "hold-end") companion.endPushToTalk();
-            else if (gesture === "hold-cancel") companion.cancelPushToTalk();
-            else if (gesture === "arm") companion.armMicrophone();
-            else if (gesture === "disarm") companion.disarmMicrophone();
-            else companion.toggleHandsFree();
-          },
-        },
-        // Open the microphone once the key has been held alone for 150 ms (a tap is shorter), well before
-        // the 350 ms hold is confirmed, so the first words are not lost to start-up time.
-        { ...DEFAULT_GESTURE_TIMINGS, armMs: 150 },
-      );
-      config.holdKeysLabel = chord.label;
-      if (!config.paused) keyboard.start();
-    } catch (error) {
-      companion.reportStartupProblem(`ALTFUN_HOLD_KEYS is invalid: ${error instanceof Error ? error.message : String(error)}`);
-    }
-  }
-
-  // ---- circle something and ask: hold the ask keys, circle with the cursor, release ----
-  if (keyReader) {
-    try {
-      const askChord = parseChord(config.askKeys);
-      askKeyboard = new KeyboardController(
-        askChord,
-        keyReader,
-        {
-          onGesture: (gesture) => {
-            if (gesture === "hold-start") companion.beginAskSelection();
-            else if (gesture === "hold-end") companion.endAskSelection();
-            else if (gesture === "hold-cancel") companion.cancelAskSelection();
-            // a double-tap of the ask keys has no meaning
-          },
-        },
-        // A two-key chord pressed together is deliberate, so start quickly (a hold must still beat a tap).
-        { holdMs: 120, tapMaxMs: 100, doubleTapGapMs: 300 },
-      );
-      config.askKeysLabel = askChord.label;
-      if (chordNeedsSystemMenuBlock(askChord)) {
-        // Alt+Space would otherwise open the focused window's system menu on every press.
-        systemMenuBlocker = createSystemMenuBlocker();
-        if (!systemMenuBlocker) {
-          companion.reportStartupProblem(
-            "Alt+Space may open a window menu: the keyboard blocker could not start. Set ALTFUN_ASK_KEYS to another combination, e.g. Alt+Q.",
-          );
-        }
-      }
-      if (!config.paused) {
-        askKeyboard.start();
-        systemMenuBlocker?.start();
-      }
-    } catch (error) {
-      companion.reportStartupProblem(`ALTFUN_ASK_KEYS is invalid: ${error instanceof Error ? error.message : String(error)}`);
-    }
+    hotkeys = new HotkeyManager({
+      keyReader,
+      onTalkGesture: (gesture) => {
+        if (gesture === "hold-start") companion.beginPushToTalk();
+        else if (gesture === "hold-end") companion.endPushToTalk();
+        else if (gesture === "hold-cancel") companion.cancelPushToTalk();
+        else if (gesture === "arm") companion.armMicrophone();
+        else if (gesture === "disarm") companion.disarmMicrophone();
+        else companion.toggleHandsFree();
+      },
+      onAskGesture: (gesture) => {
+        if (gesture === "hold-start") companion.beginAskSelection();
+        else if (gesture === "hold-end") companion.endAskSelection();
+        else if (gesture === "hold-cancel") companion.cancelAskSelection();
+        // a double-tap of the ask keys has no meaning
+      },
+      onPauseKey: () => companion.setPaused(!config.paused),
+      createBlocker: createSystemMenuBlocker,
+      reportProblem: (message) => companion.reportStartupProblem(message),
+    });
+    hotkeys.apply(currentBindings(), config.paused);
+    syncHotkeyLabels();
   }
 
   overlays.rebuildForCurrentDisplays();
@@ -348,11 +315,22 @@ async function start(): Promise<void> {
 
   // Windows remembers the launch-at-login choice itself; only the installed app may register.
   const launchAtLogin = new LaunchAtLogin(app, app.isPackaged);
+  const hotkeyInfo = (): Record<HotkeyId, HotkeyInfo> => {
+    const bindings = currentBindings();
+    const info = (id: HotkeyId, optional: boolean): HotkeyInfo => ({
+      chord: bindings[id],
+      name: HOTKEY_NAMES[id],
+      isDefault: bindings[id] === DEFAULT_HOTKEYS[id],
+      optional,
+    });
+    return { talk: info("talk", false), ask: info("ask", true), pause: info("pause", true) };
+  };
   const panelMessage = (): PanelMessage => ({
     ...companion.getStatus(),
     launchAtLogin: launchAtLogin.state(),
     // Where each key comes from, never the key itself.
     keys: describeKeyStatus(storedKeys, { gemini: config.geminiApiKey, openrouter: config.openRouterApiKey }, keyStore.canStore),
+    hotkeys: hotkeyInfo(),
   });
   const pushStatusToPanel = () => {
     if (!panel.webContents.isDestroyed()) panel.webContents.send(Channels.panelStatus, panelMessage());
@@ -438,6 +416,37 @@ async function start(): Promise<void> {
     }),
   );
 
+  // ---- shortcuts changed in the panel (input from a window is untrusted: it is validated) ----
+  const isHotkeyId = (value: unknown): value is HotkeyId => value === "talk" || value === "ask" || value === "pause";
+  const setBinding = (id: HotkeyId, chord: string): void => {
+    const next = { ...currentBindings(), [id]: chord };
+    config.holdKeys = next.talk;
+    config.askKeys = next.ask;
+    config.pauseKeys = next.pause;
+    persistSettings({ hotkeys: next });
+    hotkeys?.apply(next, config.paused);
+    syncHotkeyLabels();
+    pushStatusToPanel();
+  };
+  ipcMain.handle(Channels.panelSetHotkey, (event, payload: unknown): SetHotkeyResult => {
+    if (event.sender !== panel.webContents) throw new Error("Not allowed from this window.");
+    const request = payload as { id?: unknown; chord?: unknown } | null;
+    if (!isHotkeyId(request?.id) || typeof request?.chord !== "string" || request.chord.length > 60) {
+      return { ok: false, error: "That shortcut was not understood." };
+    }
+    if (!hotkeys) return { ok: false, error: "Keyboard shortcuts are unavailable on this system." };
+    const check = checkHotkey(request.id, request.chord, currentBindings());
+    if (!check.ok) return { ok: false, error: check.error };
+    setBinding(request.id, check.chord ?? "");
+    return { ok: true };
+  });
+  ipcMain.on(
+    Channels.panelResetHotkey,
+    fromPanel((id: unknown) => {
+      if (isHotkeyId(id) && hotkeys) setBinding(id, DEFAULT_HOTKEYS[id]);
+    }),
+  );
+
   ipcMain.on(
     Channels.panelSetLaunchAtLogin,
     fromPanel((value: unknown) => {
@@ -510,7 +519,7 @@ async function start(): Promise<void> {
   // ---- fallback hotkey ---------------------------------------------------
   // Only used when the keyboard-state reader could not start. Electron's globalShortcut reports
   // key-DOWN only, so this fallback is a plain toggle: press once to listen, again to send.
-  if (!keyboard) {
+  if (!hotkeys?.hasTalk) {
     let hotkeyRegistered = false;
     try {
       // register() returns false when taken and THROWS on a malformed accelerator (bad ALTFUN_HOTKEY).
@@ -527,9 +536,7 @@ async function start(): Promise<void> {
   }
 
   app.on("will-quit", () => {
-    keyboard?.stop();
-    askKeyboard?.stop();
-    systemMenuBlocker?.stop();
+    hotkeys?.stopAll();
     selection.discard();
     answerPopup.destroy();
     globalShortcut.unregisterAll();

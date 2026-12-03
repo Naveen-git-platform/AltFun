@@ -42,6 +42,8 @@ export const Channels = {
   panelQuit: "panel:quit",
   panelSetPaused: "panel:set-paused",
   panelSetLaunchAtLogin: "panel:set-launch-at-login",
+  panelSetHotkey: "panel:set-hotkey",
+  panelResetHotkey: "panel:reset-hotkey",
   panelSaveKey: "panel:save-key",
   panelRemoveKey: "panel:remove-key",
   panelOpenKeyPage: "panel:open-key-page",
@@ -159,6 +161,27 @@ export interface LaunchAtLoginState {
   enabled: boolean;
 }
 
+/** The features that have a customizable shortcut. */
+export type HotkeyId = "talk" | "ask" | "pause";
+
+export interface HotkeyInfo {
+  /** The stored shortcut text, for example "Ctrl+Alt+D"; empty when the feature's shortcut is off. */
+  chord: string;
+  /** Short name of the feature, for the panel row. */
+  name: string;
+  /** The shortcut is the built-in default. */
+  isDefault: boolean;
+  /** This shortcut can be cleared (switched off). */
+  optional: boolean;
+}
+
+/** Result of asking main to use a new shortcut. */
+export interface SetHotkeyResult {
+  ok: boolean;
+  /** Plain-language reason when not ok. */
+  error?: string;
+}
+
 /** Where an API key comes from. The panel is told this, never the key itself. */
 export type KeySource = "stored" | "environment" | "none";
 
@@ -181,6 +204,7 @@ export interface SaveKeyResult {
 export interface PanelMessage extends PanelStatus {
   launchAtLogin: LaunchAtLoginState;
   keys: KeyStatus;
+  hotkeys: Record<HotkeyId, HotkeyInfo>;
 }
 
 /** Surface exposed to renderers by the preload script. */
